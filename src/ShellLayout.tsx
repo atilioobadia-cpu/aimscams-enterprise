@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import ShellHeader from './ShellHeader';
 import ShellSidebar from './ShellSidebar';
 import { useSessionState } from './useSessionState';
-import { useRouter } from './routing/router';
+import { Link, useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
 import './dashboard-preview.css';
 
@@ -15,14 +15,17 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const [navigationSearch, setNavigationSearch] = useState('');
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const { navigate } = useRouter();
+  const orgName = user?.organisationName?.trim() || 'AIMSCAMS Enterprise';
+  const licenceNumber = user?.licenceNumber?.trim() && !/XXX/i.test(user.licenceNumber) ? user.licenceNumber.trim() : null;
+  const registrationNumber = user?.registrationNumber?.trim() && !/^X+$/i.test(user.registrationNumber.trim()) ? user.registrationNumber.trim() : null;
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 900px)');
     const sync = () => {
       setMobile(media.matches);
-      setCollapsed(media.matches ? true : false);
+      setCollapsed(media.matches);
     };
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
@@ -56,13 +59,14 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
           />
           <main id="shell-main-content" className="shell-main">{children}</main>
           <footer className="shell-footer" style={{ padding: '8px 16px', fontSize: '11px', color: 'var(--text-muted, #6b7280)', borderTop: '1px solid var(--border, #e5e7eb)', textAlign: 'center' }}>
-            <span>© {new Date().getFullYear()} AIMSCAMS Enterprise. Registered SACCOS/MFI. </span>
-            <span>Licence: BOT/XXX/XXXX. Registration No: XXXXXXXX. </span>
-            <a href="/privacy-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Privacy Policy</a>
+            <span>© {new Date().getFullYear()} {orgName}. </span>
+            {licenceNumber && <span>Licence: {licenceNumber}. </span>}
+            {registrationNumber && <span>Registration No: {registrationNumber}. </span>}
+            <Link to="/privacy-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Privacy Policy</Link>
             <span>|</span>
-            <a href="/terms-of-service" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Terms of Service</a>
+            <Link to="/terms-of-service" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Terms of Service</Link>
             <span>|</span>
-            <a href="/refund-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Refund Policy</a>
+            <Link to="/refund-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Refund Policy</Link>
           </footer>
         </div>
       </div>

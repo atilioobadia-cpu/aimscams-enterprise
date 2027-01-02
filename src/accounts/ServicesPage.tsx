@@ -297,6 +297,7 @@ export default function ServicesPage() {
         ) : (
           <div className="account-form-table-wrap">
             <table>
+                <caption className="visually-hidden">Service provider configurations</caption>
               <thead>
                 <tr>
                   <th>Service</th>

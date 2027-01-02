@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import ShellLayout from './ShellLayout';
 import { matchRoute, navPathFor } from './routing/routes';
-import { RouterProvider, useLocation, useRouter } from './routing/router';
+import { RouterProvider, Link, useLocation, useRouter } from './routing/router';
 import { AuthProvider, useAuth } from './session/AuthProvider';
 import { PageHeader } from './ui/PageHeader';
 import { ForbiddenState } from './ui/States';
@@ -468,8 +468,58 @@ function ShellRoute({ pathname }: { pathname: string }) {
   );
 }
 
+const PUBLIC_LEGAL_PATHS = new Set(['/privacy-policy', '/terms-of-service', '/refund-policy']);
+
+function PublicLegalRoute({ pathname }: { pathname: string }) {
+  const { status, user } = useAuth();
+  const page = pathname === '/privacy-policy'
+    ? <PrivacyPolicyPage />
+    : pathname === '/terms-of-service'
+      ? <TermsOfServicePage />
+      : <RefundPolicyPage />;
+
+  if (status === 'authenticated') {
+    return (
+      <ShellLayout currentPath={navPathFor(pathname)}>
+        <PageLoadErrorBoundary key={pathname}>
+          <Suspense fallback={<OperationProgressFallback />}>
+            {page}
+          </Suspense>
+        </PageLoadErrorBoundary>
+      </ShellLayout>
+    );
+  }
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f8fafc', color: '#0f172a' }}>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 24px', background: '#087bb5', color: '#ffffff' }}>
+        <strong style={{ fontSize: 15 }}>{user?.organisationName || 'AIMSCAMS Enterprise'}</strong>
+        <Link to="/access" style={{ color: '#ffffff', textDecoration: 'underline', fontSize: 13 }}>Back to sign in</Link>
+      </header>
+      <main style={{ flex: 1, padding: '24px 16px' }}>
+        <PageLoadErrorBoundary key={pathname}>
+          <Suspense fallback={<OperationProgressFallback />}>
+            {page}
+          </Suspense>
+        </PageLoadErrorBoundary>
+      </main>
+      <footer style={{ padding: '10px 16px', fontSize: 12, color: '#475569', borderTop: '1px solid #e2e8f0', textAlign: 'center', background: '#ffffff' }}>
+        <span>© {new Date().getFullYear()} AIMSCAMS Enterprise. </span>
+        <Link to="/privacy-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 6px' }}>Privacy Policy</Link>
+        <span>|</span>
+        <Link to="/terms-of-service" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 6px' }}>Terms of Service</Link>
+        <span>|</span>
+        <Link to="/refund-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 6px' }}>Refund Policy</Link>
+      </footer>
+    </div>
+  );
+}
+
 function AppRoutes() {
   const { pathname } = useLocation();
+  if (PUBLIC_LEGAL_PATHS.has(pathname)) {
+    return <PublicLegalRoute pathname={pathname} />;
+  }
   if (import.meta.env.DEV && pathname.startsWith('/dev/ui-v2/')) {
     return (
       <Suspense fallback={<OperationProgressFallback />}>

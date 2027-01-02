@@ -188,8 +188,15 @@ public sealed class CrbExportService(EnterpriseDbContext db, TimeProvider clock)
         return sb.ToString();
     }
 
-    private static string EscapeCsv(string value)
+    public static string EscapeCsv(string value)
     {
+        if (string.IsNullOrEmpty(value)) return "";
+        var trimmedStart = value.TrimStart();
+        if (value[0] is '\t' or '\r' ||
+            (trimmedStart.Length > 0 && trimmedStart[0] is '=' or '+' or '-' or '@'))
+        {
+            value = "'" + value;
+        }
         if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         return value;

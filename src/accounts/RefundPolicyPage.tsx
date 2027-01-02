@@ -33,7 +33,7 @@ export default function RefundPolicyPage() {
         <h2>4. Overpayment Handling</h2>
         <ul>
           <li>Overpayments (amounts exceeding the outstanding balance) are tracked as OverpaymentRecords.</li>
-          <li>Overpayments can be resolved by: (a) refund to the member, (b) credit to savings account, or (c) credit to loan principal.</li>
+          <li>Overpayments can be resolved by: (a) refund to the member via an approved cash/bank ledger, or (b) credit to the member&apos;s active savings account, both subject to maker-checker approval.</li>
           <li>Resolution requires authorization and creates an audit trail.</li>
         </ul>
 

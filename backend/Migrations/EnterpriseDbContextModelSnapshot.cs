@@ -518,11 +518,13 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<string>("ConsentType")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("ConsentVersion")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<bool>("Granted")
                         .HasColumnType("boolean");
@@ -534,18 +536,24 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("IpAddress")
-                        .HasColumnType("text");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UserAgent")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("InstitutionId", "UserId", "ConsentType", "GrantedAt");
 
                     b.ToTable("ConsentRecords");
                 });
@@ -6473,6 +6481,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .WithMany()
                         .HasForeignKey("MembershipPolicyId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.ConsentRecord", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.EmailChallenge", b =>

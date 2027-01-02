@@ -9,11 +9,16 @@ import {
 } from 'react';
 import { clearCsrfToken, csrfHeaders } from '../api/csrf';
 import { apiRequest, sessionExpiredEvent } from '../api/client';
+import { clearSessionScopedLocalCache } from './localCache';
 
 export type SessionStatus = 'loading' | 'authenticated' | 'anonymous' | 'unavailable';
 
 export type SessionUser = {
   id: string;
+  institutionId: string | null;
+  organisationName: string | null;
+  licenceNumber: string | null;
+  registrationNumber: string | null;
   name: string;
   email: string | null;
   phoneNumber: string | null;
@@ -37,6 +42,10 @@ export type SignOutResult =
 type SessionResponse = {
   authenticated?: unknown;
   userId?: unknown;
+  institutionId?: unknown;
+  organisationName?: unknown;
+  licenceNumber?: unknown;
+  registrationNumber?: unknown;
   name?: unknown;
   fullName?: unknown;
   email?: unknown;
@@ -78,10 +87,18 @@ function readSession(value: unknown): ReadResult {
   const branchNames = Array.isArray(body.branchNames)
     ? body.branchNames.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     : [];
+  const institutionId = typeof body.institutionId === 'string' && body.institutionId.trim() ? body.institutionId.trim() : null;
+  const organisationName = typeof body.organisationName === 'string' && body.organisationName.trim() ? body.organisationName.trim() : null;
+  const licenceNumber = typeof body.licenceNumber === 'string' && body.licenceNumber.trim() ? body.licenceNumber.trim() : null;
+  const registrationNumber = typeof body.registrationNumber === 'string' && body.registrationNumber.trim() ? body.registrationNumber.trim() : null;
   return {
     status: 'authenticated',
     user: {
       id: body.userId,
+      institutionId,
+      organisationName,
+      licenceNumber,
+      registrationNumber,
       name,
       email,
       phoneNumber,
@@ -123,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function onExpired() {
+      clearSessionScopedLocalCache();
       setState({ status: 'anonymous', user: null, permissions: new Set() });
     }
     window.addEventListener(sessionExpiredEvent, onExpired);
@@ -141,6 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // leaving the user stuck on a false logout error.
       if (response.ok || response.status === 401) {
         clearCsrfToken();
+        clearSessionScopedLocalCache();
         setState({ status: 'anonymous', user: null, permissions: new Set() });
         return { ok: true } as const;
       }

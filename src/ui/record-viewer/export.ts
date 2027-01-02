@@ -1,10 +1,6 @@
 import type { ViewerItem } from './types';
 import { detectFileKind } from './detect';
-
-function csvCell(value: string): string {
-  const safeValue = /^[\s]*[=+\-@]/u.test(value) ? `'${value}` : value;
-  return /[",\n\r]/.test(safeValue) ? `"${safeValue.replace(/"/g, '""')}"` : safeValue;
-}
+import { csvCell } from '../download';
 
 export function toCsv(columns: string[], rows: string[][]): string {
   return [columns.map(csvCell).join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\r\n');

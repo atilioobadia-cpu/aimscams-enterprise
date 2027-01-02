@@ -8,39 +8,41 @@ type WordRendererProps = ViewerRendererProps & {
   fileName: string;
 };
 
-const allowedTags = new Set([
-  'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'STRIKE',
-  'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'BR', 'HR',
-  'BLOCKQUOTE', 'PRE', 'CODE', 'A', 'IMG', 'SPAN', 'DIV', 'SUP', 'SUB',
-]);
+const ALLOWED_WORD_TAGS = [
+  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'strike',
+  'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'br', 'hr',
+  'blockquote', 'pre', 'code', 'a', 'img', 'span', 'div', 'sup', 'sub',
+];
 
-/** The document body is untrusted, so mammoth output is reduced to a safe tag and attribute set. */
-function sanitizeWordHtml(html: string): string {
-  const parsed = new DOMParser().parseFromString(html, 'text/html');
-  const walk = (parent: Element) => {
-    for (const child of Array.from(parent.children)) {
-      if (!allowedTags.has(child.tagName)) {
-        walk(child);
-        child.replaceWith(...Array.from(child.childNodes));
-        continue;
-      }
-      for (const attribute of Array.from(child.attributes)) {
-        const name = attribute.name.toLowerCase();
-        const value = attribute.value.trim();
-        const keepHref = name === 'href' && child.tagName === 'A' && /^(https?:|mailto:)/i.test(value);
-        const keepSrc = name === 'src' && child.tagName === 'IMG' && /^data:image\/(?:png|jpeg|gif|webp|bmp);base64,/i.test(value);
-        const keepAlt = name === 'alt' && child.tagName === 'IMG';
-        const keepSpan = (name === 'colspan' || name === 'rowspan') && /^\d{1,3}$/.test(value);
-        if (!keepHref && !keepSrc && !keepAlt && !keepSpan) child.removeAttribute(attribute.name);
-      }
-      if (child.tagName === 'A') {
-        child.setAttribute('target', '_blank');
-        child.setAttribute('rel', 'noreferrer noopener');
-      }
-      walk(child);
+const ALLOWED_WORD_ATTRS = ['href', 'src', 'alt', 'colspan', 'rowspan', 'target', 'rel'];
+
+const FORBIDDEN_WORD_TAGS = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form', 'input', 'textarea', 'select'];
+
+/** The document body is untrusted, so mammoth output is sanitized with DOMPurify. */
+function sanitizeWordHtml(html: string, DOMPurify: typeof import('dompurify').default): string {
+  const clean = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ALLOWED_WORD_TAGS,
+    ALLOWED_ATTR: ALLOWED_WORD_ATTRS,
+    FORBID_TAGS: FORBIDDEN_WORD_TAGS,
+    ALLOW_DATA_ATTR: false,
+    ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|data:image\/(?:png|jpeg|gif|webp|bmp);base64,)/i,
+  });
+  const parsed = new DOMParser().parseFromString(clean, 'text/html');
+  for (const anchor of Array.from(parsed.body.querySelectorAll('a'))) {
+    const href = (anchor.getAttribute('href') ?? '').trim();
+    if (!/^(https?:|mailto:)/i.test(href)) {
+      anchor.removeAttribute('href');
+    } else {
+      anchor.setAttribute('target', '_blank');
+      anchor.setAttribute('rel', 'noreferrer noopener');
     }
-  };
-  walk(parsed.body);
+  }
+  for (const img of Array.from(parsed.body.querySelectorAll('img'))) {
+    const src = (img.getAttribute('src') ?? '').trim();
+    if (!/^data:image\/(?:png|jpeg|gif|webp|bmp);base64,/i.test(src)) {
+      img.removeAttribute('src');
+    }
+  }
   return parsed.body.innerHTML;
 }
 
@@ -57,10 +59,13 @@ export function WordRenderer({ buffer, fileName, query, zoom, onSearchInfo }: Wo
     setHtml('');
     (async () => {
       try {
-        const mammoth = await import('mammoth');
+        const [mammoth, purifyModule] = await Promise.all([
+          import('mammoth'),
+          import('dompurify'),
+        ]);
         const result = await mammoth.convertToHtml({ arrayBuffer: buffer.slice(0) });
         if (cancelled) return;
-        setHtml(sanitizeWordHtml(result.value));
+        setHtml(sanitizeWordHtml(result.value, purifyModule.default));
         setStatus('ready');
       } catch {
         if (!cancelled) setStatus('error');

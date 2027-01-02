@@ -1252,5 +1252,16 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(x => new { x.InstitutionId, x.Category, x.IsEnabled });
             entity.HasIndex(x => new { x.InstitutionId, x.ProviderCode });
         });
+        builder.Entity<ConsentRecord>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.ConsentType).HasMaxLength(64).IsRequired();
+            entity.Property(c => c.ConsentVersion).HasMaxLength(32).IsRequired();
+            entity.Property(c => c.IpAddress).HasMaxLength(64);
+            entity.Property(c => c.UserAgent).HasMaxLength(256);
+            entity.HasIndex(c => new { c.InstitutionId, c.UserId, c.ConsentType, c.GrantedAt });
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

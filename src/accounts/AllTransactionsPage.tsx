@@ -16,6 +16,7 @@ import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
+import { csvCell } from '../ui/download';
 import { notify } from '../ui/notify';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -93,12 +94,6 @@ function txStatusPillClass(status: string): string {
   return 'is-neutral';
 }
 
-function escapeCsvCell(value: string): string {
-  const needsQuote = /[",\n\r]/.test(value);
-  const safe = value.replace(/"/g, '""');
-  return needsQuote ? `"${safe}"` : safe;
-}
-
 export default function AllTransactionsPage() {
   const { can, user } = useAuth();
   const [search, setSearch] = useState('');
@@ -167,7 +162,7 @@ export default function AllTransactionsPage() {
       'Status', 'Reference', 'Source', 'Comment', 'User',
     ];
     const lines = [
-      header.map(escapeCsvCell).join(','),
+      header.map(csvCell).join(','),
       ...filteredRows.map((row) => [
         row.valueDate || '',
         row.createdAt ? row.createdAt.slice(0, 10) : '',
@@ -179,7 +174,7 @@ export default function AllTransactionsPage() {
         row.sourceReference || '',
         row.narration || '',
         row.makerName || row.makerUserId || '',
-      ].map(escapeCsvCell).join(',')),
+      ].map(csvCell).join(',')),
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -399,6 +394,7 @@ export default function AllTransactionsPage() {
         </ColumnVisibilityMenu>
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table">
+            <caption className="visually-hidden">All transactions</caption>
             <thead>
               <tr>
                 <th scope="col" className="ui-serial-number">S/N</th>

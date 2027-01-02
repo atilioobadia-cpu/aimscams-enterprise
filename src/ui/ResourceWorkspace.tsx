@@ -119,6 +119,7 @@ function ResourceWorkspaceInner({
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, ResourceValue>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [viewing, setViewing] = useState<ResourceRow | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ResourceRow | null>(null);
 
@@ -156,22 +157,31 @@ function ResourceWorkspaceInner({
       next[field.key] = field.defaultValue ?? (field.type === 'checkbox' ? false : '');
     }
     setDraft(next);
+    setFieldErrors({});
     setEditingId(null);
     setFormOpen(true);
   }
 
   function openEdit(row: ResourceRow) {
     setDraft({ ...row });
+    setFieldErrors({});
     setEditingId(row.id);
     setFormOpen(true);
   }
 
   function save() {
-    const missing = fields.find((field) => field.required && !draft[field.key]);
-    if (missing) {
-      show(`${missing.label} is required.`, 'error');
+    const errors: Record<string, string> = {};
+    for (const field of fields) {
+      if (field.required && !String(draft[field.key] ?? '').trim()) {
+        errors[field.key] = `${field.label} is required.`;
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      show(Object.values(errors)[0], 'error');
       return;
     }
+    setFieldErrors({});
     if (editingId) {
       setRows((current) => current.map((row) => row.id === editingId ? { ...row, ...draft } : row));
       show('Record updated.', 'success');
@@ -266,6 +276,7 @@ function ResourceWorkspaceInner({
         </ColumnVisibilityMenu>
         <div className="table-scroll">
           <table className="loan-applications-table">
+            <caption className="visually-hidden">{title}</caption>
             <thead>
               <tr>
                 <th scope="col" className="ui-serial-number">S/N</th>
@@ -328,6 +339,17 @@ function ResourceWorkspaceInner({
           <form className="resource-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
             {fields.map((field) => {
               const controlId = `${storageKey}-${field.key}`;
+              const fieldError = fieldErrors[field.key];
+              const errorId = fieldError ? `${controlId}-error` : undefined;
+              const clearError = () => {
+                if (fieldErrors[field.key]) {
+                  setFieldErrors((current) => {
+                    const next = { ...current };
+                    delete next[field.key];
+                    return next;
+                  });
+                }
+              };
               return (
                 <div key={field.key} className="resource-field">
                   <label htmlFor={controlId}>{field.label}{field.required ? ' *' : ''}</label>
@@ -336,21 +358,25 @@ function ResourceWorkspaceInner({
                       id={controlId}
                       className="input"
                       value={String(draft[field.key] ?? '')}
-                      onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
+                      onChange={(event) => { clearError(); setDraft((current) => ({ ...current, [field.key]: event.target.value })); }}
                       required={field.required}
+                      aria-invalid={Boolean(fieldError)}
+                      aria-describedby={errorId}
                     />
                   ) : field.type === 'checkbox' ? (
                     <input
                       id={controlId}
                       type="checkbox"
                       checked={Boolean(draft[field.key])}
-                      onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.checked }))}
+                      onChange={(event) => { clearError(); setDraft((current) => ({ ...current, [field.key]: event.target.checked })); }}
+                      aria-invalid={Boolean(fieldError)}
+                      aria-describedby={errorId}
                     />
                   ) : field.type === 'select' ? (
                     <PopupSelect
                       ariaLabel={field.label}
                       value={String(draft[field.key] ?? '')}
-                      onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
+                      onChange={(value) => { clearError(); setDraft((current) => ({ ...current, [field.key]: value })); }}
                       options={[
                         { value: '', label: 'Select' },
                         ...(field.options ?? []).map((option) => ({ value: option, label: option })),
@@ -360,7 +386,7 @@ function ResourceWorkspaceInner({
                     <DatePicker
                       id={controlId}
                       value={String(draft[field.key] ?? '')}
-                      onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
+                      onChange={(value) => { clearError(); setDraft((current) => ({ ...current, [field.key]: value })); }}
                       required={field.required}
                     />
                   ) : (
@@ -369,13 +395,19 @@ function ResourceWorkspaceInner({
                       className="input"
                       type={field.type ?? 'text'}
                       value={String(draft[field.key] ?? '')}
-                      onChange={(event) => setDraft((current) => ({
-                        ...current,
-                        [field.key]: field.type === 'number' ? Number(event.target.value) : event.target.value,
-                      }))}
+                      onChange={(event) => {
+                        clearError();
+                        setDraft((current) => ({
+                          ...current,
+                          [field.key]: field.type === 'number' ? Number(event.target.value) : event.target.value,
+                        }));
+                      }}
                       required={field.required}
+                      aria-invalid={Boolean(fieldError)}
+                      aria-describedby={errorId}
                     />
                   )}
+                  {fieldError && <span id={errorId} role="alert" className="field-error" style={{ color: '#b42318', fontSize: 12 }}>{fieldError}</span>}
                 </div>
               );
             })}

@@ -4,7 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
-import { downloadCsv, downloadExcel } from '../ui/download';
+import { downloadCsv, downloadExcel, escapeHtml } from '../ui/download';
 import { standalonePrintTypography } from '../ui/printTypography';
 import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -348,7 +348,7 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
         notify.warning({ title: 'Print window blocked', message: 'Allow popups for this site, then try the PDF export again.' });
         return;
       }
-      const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const esc = escapeHtml;
     popup.document.write(`<!doctype html><html><head><title>${esc(title)}</title><style>
       ${standalonePrintTypography} body{padding:24px;color:#111} h1{font-size:20px;margin:0 0 8px} p{margin:0 0 16px;color:#444}
       table{width:100%;border-collapse:collapse;font-size:12px} th,td{border:1px solid #d7dce3;padding:8px;text-align:left;vertical-align:top}
@@ -410,6 +410,7 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
         </div>}
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table report-hierarchy-table">
+              <caption className="visually-hidden">Trial balance</caption>
             <thead><tr>
               <th scope="col">Account Name</th>
               <th scope="col">Type</th>
