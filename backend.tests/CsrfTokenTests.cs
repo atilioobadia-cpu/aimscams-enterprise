@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Aimscams.Enterprise.Api.Access;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -11,7 +12,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -178,12 +182,17 @@ public class CsrfTokenTests
         return body!.Token!;
     }
 
-    private static WebApplicationFactory<Program> CreateTestApp() =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+    private static WebApplicationFactory<Program> CreateTestApp()
+    {
+        var dbName = $"csrf-{Guid.NewGuid():N}";
+        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
             builder.ConfigureServices(services =>
             {
+                services.RemoveAll<DbContextOptions<EnterpriseDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<EnterpriseDbContext>>();
+                services.AddDbContext<EnterpriseDbContext>(options => options.UseInMemoryDatabase(dbName));
                 services.AddDataProtection().UseEphemeralDataProtectionProvider();
                 services.AddTransient<IStartupFilter, CsrfTestEndpointFilter>();
                 services.Configure<CookieAuthenticationOptions>(
@@ -191,6 +200,7 @@ public class CsrfTokenTests
                     options => options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
             });
         });
+    }
 
     private sealed record TokenResponse(string Token);
     private sealed record ErrorResponse(string Code);
@@ -204,10 +214,17 @@ public class CsrfTokenTests
             {
                 if (context.Request.Path == "/test-csrf/sign-in")
                 {
+                    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+                    var userId = Guid.NewGuid();
+                    var session = StaffSession.Create(userId, DateTimeOffset.UtcNow);
+                    db.StaffSessions.Add(session);
+                    await db.SaveChangesAsync();
+
                     var claims = new[]
                     {
-                        new Claim(ClaimTypes.NameIdentifier, "csrf-synthetic-user"),
+                        new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                         new Claim(ClaimTypes.Name, "CSRF synthetic staff"),
+                        new Claim("sid", session.Id.ToString()),
                         new Claim("amr", "mfa"),
                     };
                     var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
