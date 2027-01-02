@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronDown, Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -11,27 +11,13 @@ import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { SearchableMultiSelect } from '../ui/SearchableMultiSelect';
+import { UserAvatar } from '../ui/UserAvatar';
+import { ProfilePhotoModal } from '../ui/ProfilePhotoModal';
+import { useAuth } from '../session/AuthProvider';
 import { notify } from '../ui/notify';
 import './branches.css';
 import './users.css';
 import '../accounts/loan-applications.css';
-
-const AVATAR_PALETTE = ['#087bb5', '#0284c7', '#0f766e', '#2563eb', '#4f46e5', '#0369a1'] as const;
-
-function userAvatarColor(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
-}
-
-function userInitials(fullName: string | null, email: string): string {
-  const source = (fullName?.trim() || email.split('@')[0] || '?').replace(/[^a-zA-Z0-9\s]/g, ' ');
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return source.slice(0, 2).toUpperCase();
-}
 
 type UserView = {
   id: string;
@@ -42,6 +28,7 @@ type UserView = {
   isActive: boolean;
   emailConfirmed: boolean;
   roleNames: string[];
+  avatarUrl?: string | null;
 };
 
 type RoleOption = { value: string; label: string };
@@ -65,6 +52,7 @@ const OPENING_HOURS = ['Inside Opening Hours Only', 'Any Time'];
 const BACKDATED_OPTIONS = ['Today', 'Within X days', 'Current month', 'Current year', 'All time'];
 
 export default function UserManagementPage() {
+  const { user: currentUser, refresh: refreshAuth } = useAuth();
   const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
     if (tone === 'success') notify.success({ title: 'Success', message: text });
     else if (tone === 'error') notify.error({ title: 'Error', message: text });
@@ -80,6 +68,8 @@ export default function UserManagementPage() {
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingAvatarUrl, setEditingAvatarUrl] = useState<string | null>(null);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     details: true,
     roles: true,
@@ -194,6 +184,7 @@ export default function UserManagementPage() {
       setBranchIds(data.branchIds || []);
       setHasWba(data.hasWBAAccess || false);
       setIsTeller(data.isTeller || false);
+      setEditingAvatarUrl(typeof data.avatarUrl === 'string' ? data.avatarUrl : null);
       setOpenSections({
         details: true,
         roles: true,
@@ -362,6 +353,8 @@ export default function UserManagementPage() {
     setInterBranchLookup(false); setInterBranchTx(false); setTxModes([]);
     setClientTxPerms([]); setGlTxPerms([]); setOpeningHours(''); setBackdated(''); setBackdatedDays('');
     setEditingId(null);
+    setEditingAvatarUrl(null);
+    setPhotoModalOpen(false);
   }
 
   function toggleRole(r: string) {
@@ -411,6 +404,28 @@ export default function UserManagementPage() {
                 {openSections.details && (
                   <fieldset className="pw-section-body pw-grid-2">
                     <legend>User Details</legend>
+                    {editingId && (
+                      <div className="user-photo-strip">
+                        <UserAvatar
+                          name={[firstName, middleName, surname].filter(Boolean).join(' ') || email}
+                          email={email}
+                          avatarUrl={editingAvatarUrl}
+                          size={52}
+                        />
+                        <div className="user-photo-strip-meta">
+                          <strong>Profile photo</strong>
+                          <span>Shown in the sidebar, header, and staff directory.</span>
+                        </div>
+                        <ActionButton
+                          type="button"
+                          icon={<Camera />}
+                          className="button-secondary"
+                          onClick={() => setPhotoModalOpen(true)}
+                        >
+                          {editingAvatarUrl ? 'Change photo' : 'Upload photo'}
+                        </ActionButton>
+                      </div>
+                    )}
                     <label className="pw-field"><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></label>
                     <label className="pw-field"><span>Middle Name</span><input value={middleName} onChange={(e) => setMiddleName(e.target.value)} /></label>
                     <label className="pw-field"><span className="required-label-text">Surname <span className="required-marker" aria-hidden="true">*</span></span><input value={surname} onChange={(e) => setSurname(e.target.value)} required /></label>
@@ -533,6 +548,25 @@ export default function UserManagementPage() {
             </footer>
           </form>
         </div>
+
+        {editingId && (
+          <ProfilePhotoModal
+            open={photoModalOpen}
+            onClose={() => setPhotoModalOpen(false)}
+            currentAvatarUrl={editingAvatarUrl}
+            displayName={[firstName, middleName, surname].filter(Boolean).join(' ') || email}
+            email={email}
+            uploadEndpoint={`/api/settings/users/${editingId}/avatar`}
+            title="Staff profile photo"
+            onUpdated={async (nextUrl) => {
+              setEditingAvatarUrl(nextUrl);
+              await load();
+              if (currentUser?.id === editingId) {
+                await refreshAuth();
+              }
+            }}
+          />
+        )}
       </section>
     );
   }
@@ -579,7 +613,7 @@ export default function UserManagementPage() {
                   <tr key={u.id}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     {visibleColumns.has('email') && <th scope="row">{u.email}</th>}
-                    {visibleColumns.has('fullName') && <td><span className="loan-person-cell"><span className="loan-avatar-badge" style={{ backgroundColor: userAvatarColor(u.fullName || u.email) }} aria-hidden="true">{userInitials(u.fullName, u.email)}</span><span>{u.fullName || 'N/A'}</span></span></td>}
+                    {visibleColumns.has('fullName') && <td><span className="loan-person-cell"><UserAvatar name={u.fullName || u.email} email={u.email} avatarUrl={u.avatarUrl} size={30} /><span>{u.fullName || 'N/A'}</span></span></td>}
                     {visibleColumns.has('phone') && <td>{u.phoneNumber || 'N/A'}</td>}
                     {visibleColumns.has('status') && <td>{!u.isActive ? <span className="loan-status-pill is-rejected">Inactive</span> : !u.emailConfirmed ? <span className="loan-status-pill is-pending">Pending</span> : <span className="loan-status-pill is-active">Active</span>}</td>}
                     {visibleColumns.has('roles') && <td>{u.roleNames.join(', ')}</td>}

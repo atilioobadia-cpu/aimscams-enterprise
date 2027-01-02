@@ -18,10 +18,13 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -141,6 +144,50 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 builder.Services.AddSingleton(new SignInPolicy(skipSignInOtp));
+
+var oidcSsoSection = builder.Configuration.GetSection(OidcSsoOptions.SectionName);
+var oidcSsoStartupOptions = oidcSsoSection.Get<OidcSsoOptions>() ?? new OidcSsoOptions();
+if (oidcSsoStartupOptions.Enabled)
+{
+    var oidcValidation = oidcSsoStartupOptions.Validate(builder.Environment.IsDevelopment());
+    if (!oidcValidation.IsValid)
+    {
+        throw new InvalidOperationException(oidcValidation.Error ?? "Invalid Authentication:Oidc configuration.");
+    }
+}
+builder.Services.Configure<OidcSsoOptions>(oidcSsoSection);
+builder.Services.AddHttpClient("OidcSso", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+})
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false
+});
+builder.Services.AddSingleton<IOidcDiscoveryProvider, OidcDiscoveryProvider>();
+builder.Services.AddSingleton<IOidcTokenExchanger, HttpOidcTokenExchanger>();
+builder.Services.AddScoped<OidcSsoService>();
+
+// Trust only X-Forwarded-Proto from loopback / configured trusted proxies so
+// Nginx TLS termination sets Request.Scheme without bypassing ClientIpResolver.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.KnownProxies.Add(IPAddress.Loopback);
+    options.KnownProxies.Add(IPAddress.IPv6Loopback);
+    var trusted = builder.Configuration.GetSection("Security:TrustedProxies").Get<string[]>() ?? [];
+    foreach (var entry in trusted)
+    {
+        if (IPAddress.TryParse(entry?.Trim(), out var ip) && !options.KnownProxies.Contains(ip))
+        {
+            options.KnownProxies.Add(ip);
+        }
+    }
+});
+
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise"))
         .ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
@@ -165,6 +212,7 @@ builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<OtpVerificationService>();
 builder.Services.AddScoped<AuthenticationSessionService>();
+builder.Services.AddScoped<ProfileAvatarService>();
 builder.Services.AddScoped<AccountSecurityService>();
 builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<UserManagementService>();
@@ -310,6 +358,7 @@ builder.Services.AddScoped<TermDepositService>();
 builder.Services.AddScoped<OutboxService>();
 builder.Services.AddHostedService<OutboxDispatcherHostedService>();
 builder.Services.AddScoped<MobileMoneyOrchestrationService>();
+builder.Services.AddHostedService<MobileMoneyReconciliationHostedService>();
 builder.Services.AddScoped<ClientDocumentService>();
 builder.Services.AddScoped<CrbExportService>();
 builder.Services.AddScoped<CollectionsService>();
@@ -555,6 +604,7 @@ app.Use(async (context, next) =>
     context.Response.Headers.TryAdd("Pragma", "no-cache");
     await next();
 });
+app.UseForwardedHeaders();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseMiddleware<DistributedRateLimitMiddleware>();
@@ -757,6 +807,73 @@ app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest request, OtpVerifica
     return Results.Ok(new { userId = user.Id, purpose = result.Purpose });
 }).AllowAnonymous().RequireRateLimiting("auth").AddEndpointFilter<DataAnnotationsEndpointFilter>();
 
+app.MapGet("/api/auth/sso/config", (HttpContext context, IOptions<OidcSsoOptions> options) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    var value = options.Value;
+    return Results.Ok(new
+    {
+        enabled = value.Enabled,
+        providerLabel = string.IsNullOrWhiteSpace(value.ProviderLabel) ? "Single Sign-On" : value.ProviderLabel.Trim(),
+        allowedDomains = value.GetNormalizedAllowedDomains(),
+        allowLocalPasswordFallback = value.AllowLocalPasswordFallback,
+        requireLocalOtp = value.RequireLocalOtp
+    });
+}).AllowAnonymous().RequireRateLimiting("auth");
+
+app.MapGet("/api/auth/sso/start", async (
+    string? returnUrl,
+    HttpContext context,
+    IOptions<OidcSsoOptions> options,
+    OidcSsoService oidc,
+    ILogger<OidcSsoService> logger,
+    CancellationToken cancellationToken) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    if (!options.Value.Enabled)
+    {
+        return Results.NotFound(new { code = "sso-disabled", message = "Single Sign-On is not enabled." });
+    }
+
+    try
+    {
+        var authorizeUrl = await oidc.StartChallengeAsync(context, returnUrl, cancellationToken);
+        return Results.Redirect(authorizeUrl);
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        logger.LogWarning(ex, "OIDC sign-in challenge could not be started.");
+        return Results.Redirect("/access?ssoError=sso_unavailable");
+    }
+}).AllowAnonymous().RequireRateLimiting("auth");
+
+app.MapGet("/api/auth/sso/callback", async (
+    string? code,
+    string? state,
+    string? error,
+    HttpContext context,
+    IOptions<OidcSsoOptions> options,
+    OidcSsoService oidc,
+    CancellationToken cancellationToken) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    if (!options.Value.Enabled)
+    {
+        return Results.Redirect("/access?ssoError=sso_disabled");
+    }
+
+    var outcome = await oidc.CompleteCallbackAsync(context, code, state, error, cancellationToken);
+    return outcome.Status switch
+    {
+        OidcCallbackStatus.SignedIn =>
+            Results.Redirect($"/access?sso=complete&returnUrl={Uri.EscapeDataString(outcome.ReturnUrl)}"),
+        OidcCallbackStatus.OtpRequired =>
+            Results.Redirect($"/access?ssoChallenge={outcome.ChallengeId}&returnUrl={Uri.EscapeDataString(outcome.ReturnUrl)}"),
+        _ =>
+            Results.Redirect($"/access?ssoError={Uri.EscapeDataString(outcome.ErrorCode ?? "sso_unavailable")}")
+    };
+}).AllowAnonymous().RequireRateLimiting("auth");
+
 // Consent management endpoints
 app.MapGet("/api/consent", async (HttpContext context, ConsentService consents, UserManager<StaffUser> users, CancellationToken cancellationToken) =>
 {
@@ -836,6 +953,12 @@ app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, E
             .Where(item => item.InstitutionId == staff.InstitutionId)
             .Select(item => new { item.Name, item.LicenceNumber, item.RegistrationNumber })
             .FirstOrDefaultAsync(cancellationToken);
+    var avatarUpdatedAt = staff is null
+        ? null
+        : await db.StaffUserAvatars.AsNoTracking()
+            .Where(a => a.UserId == userId && a.InstitutionId == staff.InstitutionId)
+            .Select(a => (DateTimeOffset?)a.UpdatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
     return Results.Ok(new
     {
         userId = userIdText,
@@ -848,10 +971,63 @@ app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, E
         fullName = staff?.FullName,
         email = identity?.FindFirst(ClaimTypes.Email)?.Value,
         phoneNumber = staff?.PhoneNumberDisplay,
+        avatarUrl = avatarUpdatedAt is { } ts ? $"/api/auth/me/avatar?v={ts.ToUnixTimeMilliseconds()}" : null,
         branchNames,
         hasAccessToAllBranches = staff?.HasAccessToAllBranches ?? false,
         permissions
     });
+}).RequireAuthorization();
+
+app.MapGet("/api/auth/me/avatar", async (
+    HttpContext context,
+    UserManager<StaffUser> users,
+    ProfileAvatarService avatars,
+    CancellationToken cancellationToken) =>
+{
+    var userIdText = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(userIdText, out var userId)) return Results.Unauthorized();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Unauthorized();
+
+    var avatar = await avatars.GetAsync(user.Id, user.InstitutionId, cancellationToken);
+    if (avatar is null) return Results.NotFound();
+
+    context.Response.Headers.CacheControl = "private, max-age=300";
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    return Results.File(avatar.Bytes, avatar.ContentType);
+}).RequireAuthorization();
+
+app.MapPost("/api/auth/me/avatar", async (
+    HttpContext context,
+    IFormFile file,
+    UserManager<StaffUser> users,
+    ProfileAvatarService avatars,
+    CancellationToken cancellationToken) =>
+{
+    var userIdText = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(userIdText, out var userId)) return Results.Unauthorized();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Unauthorized();
+
+    var outcome = await avatars.UploadAsync(user.Id, user.InstitutionId, user.Id, file, "/api/auth/me/avatar", cancellationToken);
+    return outcome.Ok
+        ? Results.Ok(new { avatarUrl = outcome.AvatarUrl })
+        : Results.Json(new { error = outcome.Error }, statusCode: outcome.StatusCode);
+}).RequireAuthorization();
+
+app.MapDelete("/api/auth/me/avatar", async (
+    HttpContext context,
+    UserManager<StaffUser> users,
+    ProfileAvatarService avatars,
+    CancellationToken cancellationToken) =>
+{
+    var userIdText = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(userIdText, out var userId)) return Results.Unauthorized();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Unauthorized();
+
+    await avatars.DeleteAsync(user.Id, user.InstitutionId, user.Id, cancellationToken);
+    return Results.NoContent();
 }).RequireAuthorization();
 
 app.MapGet("/api/dashboard/members", async (HttpContext context, DashboardMembers dashboard, CancellationToken cancellationToken) =>
@@ -2765,6 +2941,74 @@ app.MapGet("/api/settings/users/{id:guid}", async (HttpContext context, Guid id,
     if (user is null) return Results.Forbid();
     var detail = await service.GetByIdAsync(user.InstitutionId, id, cancellationToken);
     return detail is null ? Results.NotFound() : Results.Ok(detail);
+}).RequireAuthorization();
+
+app.MapGet("/api/settings/users/{id:guid}/avatar", async (
+    HttpContext context,
+    Guid id,
+    [FromServices] UserManager<StaffUser> users,
+    [FromServices] RoleGrantReader grants,
+    [FromServices] ProfileAvatarService avatars,
+    CancellationToken cancellationToken) =>
+{
+    var callerIdText = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(callerIdText, out var callerId)) return Results.Unauthorized();
+    var caller = await users.FindByIdAsync(callerId.ToString());
+    if (caller is null) return Results.Unauthorized();
+
+    if (id != caller.Id)
+    {
+        var admin = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.view", cancellationToken);
+        if (admin is null) return Results.Forbid();
+    }
+
+    var avatar = await avatars.GetAsync(id, caller.InstitutionId, cancellationToken);
+    if (avatar is null) return Results.NotFound();
+
+    context.Response.Headers.CacheControl = "private, max-age=300";
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    return Results.File(avatar.Bytes, avatar.ContentType);
+}).RequireAuthorization();
+
+app.MapPost("/api/settings/users/{id:guid}/avatar", async (
+    HttpContext context,
+    Guid id,
+    IFormFile file,
+    [FromServices] UserManager<StaffUser> users,
+    [FromServices] RoleGrantReader grants,
+    [FromServices] EnterpriseDbContext db,
+    [FromServices] ProfileAvatarService avatars,
+    CancellationToken cancellationToken) =>
+{
+    var admin = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.edit", cancellationToken);
+    if (admin is null) return Results.Forbid();
+    var targetExists = await db.Users.AsNoTracking()
+        .AnyAsync(u => u.Id == id && u.InstitutionId == admin.InstitutionId, cancellationToken);
+    if (!targetExists) return Results.NotFound();
+
+    var outcome = await avatars.UploadAsync(id, admin.InstitutionId, admin.Id, file, $"/api/settings/users/{id}/avatar", cancellationToken);
+    return outcome.Ok
+        ? Results.Ok(new { avatarUrl = outcome.AvatarUrl })
+        : Results.Json(new { error = outcome.Error }, statusCode: outcome.StatusCode);
+}).RequireAuthorization();
+
+app.MapDelete("/api/settings/users/{id:guid}/avatar", async (
+    HttpContext context,
+    Guid id,
+    [FromServices] UserManager<StaffUser> users,
+    [FromServices] RoleGrantReader grants,
+    [FromServices] EnterpriseDbContext db,
+    [FromServices] ProfileAvatarService avatars,
+    CancellationToken cancellationToken) =>
+{
+    var admin = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.edit", cancellationToken);
+    if (admin is null) return Results.Forbid();
+    var targetExists = await db.Users.AsNoTracking()
+        .AnyAsync(u => u.Id == id && u.InstitutionId == admin.InstitutionId, cancellationToken);
+    if (!targetExists) return Results.NotFound();
+
+    await avatars.DeleteAsync(id, admin.InstitutionId, admin.Id, cancellationToken);
+    return Results.NoContent();
 }).RequireAuthorization();
 
 app.MapPut("/api/settings/users/{id:guid}", async (HttpContext context, Guid id, [FromBody] CreateUserInput input, [FromServices] UserManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>

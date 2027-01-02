@@ -2665,6 +2665,33 @@ namespace Aimscams.Enterprise.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffUserAvatar", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<byte[]>("ImageBytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("InstitutionId");
+
+                    b.ToTable("StaffUserAvatars");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StandingInstruction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6647,6 +6674,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffUserAvatar", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
+                        .WithOne()
+                        .HasForeignKey("Aimscams.Enterprise.Api.Access.StaffUserAvatar", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

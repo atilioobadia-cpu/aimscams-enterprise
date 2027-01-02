@@ -21,6 +21,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<EmailChallenge> EmailChallenges => Set<EmailChallenge>();
     public DbSet<AccountSecurityState> AccountSecurityStates => Set<AccountSecurityState>();
     public DbSet<StaffSession> StaffSessions => Set<StaffSession>();
+    public DbSet<StaffUserAvatar> StaffUserAvatars => Set<StaffUserAvatar>();
     public DbSet<PasswordResetGrant> PasswordResetGrants => Set<PasswordResetGrant>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<Client> Clients => Set<Client>();
@@ -717,6 +718,15 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_StaffUser_InstitutionId",
                 "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'"));
+        });
+        builder.Entity<StaffUserAvatar>(entity =>
+        {
+            entity.HasKey(avatar => avatar.UserId);
+            entity.Property(avatar => avatar.ContentType).HasMaxLength(64).IsRequired();
+            entity.Property(avatar => avatar.ImageBytes).IsRequired();
+            entity.HasIndex(avatar => avatar.InstitutionId);
+            entity.HasOne<StaffUser>().WithOne().HasForeignKey<StaffUserAvatar>(avatar => avatar.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Client>(entity =>
         {

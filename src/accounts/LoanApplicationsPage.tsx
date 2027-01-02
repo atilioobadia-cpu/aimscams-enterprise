@@ -1153,6 +1153,7 @@ export default function LoanApplicationsPage({ editId, createMode }: LoanApplica
                           <h3 className="pw-subcard-title">Repayment Schedule</h3>
                           <div className="pw-subtable-wrap">
                             <table className="pw-subtable">
+                              <caption className="visually-hidden">Repayment schedule</caption>
                               <thead>
                                 <tr>
                                   <th>#</th>
@@ -1325,6 +1326,7 @@ export default function LoanApplicationsPage({ editId, createMode }: LoanApplica
                             ) : (
                               <div className="pw-subtable-wrap">
                                 <table className="pw-subtable">
+                                  <caption className="visually-hidden">Member guarantors</caption>
                                   <thead>
                                     <tr>
                                       <th>Member Name</th>
@@ -1471,6 +1473,7 @@ export default function LoanApplicationsPage({ editId, createMode }: LoanApplica
                           <h3 className="pw-subcard-title">Added Collaterals</h3>
                           <div className="pw-subtable-wrap">
                             <table className="pw-subtable">
+                              <caption className="visually-hidden">Added collaterals</caption>
                               <thead>
                                 <tr>
                                   <th>Asset Name</th>
@@ -1569,6 +1572,7 @@ export default function LoanApplicationsPage({ editId, createMode }: LoanApplica
                               <h3 className="pw-subcard-title">Saved Bank Destination</h3>
                               <div className="pw-subtable-wrap">
                                 <table className="pw-subtable">
+                                  <caption className="visually-hidden">Saved bank destination</caption>
                                   <thead><tr><th>Bank</th><th>Account Name</th><th>Account Number</th></tr></thead>
                                   <tbody>
                                     <tr>
@@ -1634,6 +1638,7 @@ export default function LoanApplicationsPage({ editId, createMode }: LoanApplica
                         ) : (
                           <div className="pw-subtable-wrap">
                             <table className="pw-subtable">
+                              <caption className="visually-hidden">Loan application documents</caption>
                               <thead><tr><th>Document Type</th><th>File Name</th><th>Uploaded At</th><th>Actions</th></tr></thead>
                               <tbody>
                                 {loanDocuments.map((doc, index) => (
@@ -1823,6 +1828,7 @@ export default function LoanApplicationsPage({ editId, createMode }: LoanApplica
           <>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
+              <caption className="visually-hidden">Loan applications</caption>
                 <thead>
                   <tr>
                     <th scope="col" className="ui-serial-number">S/N</th>

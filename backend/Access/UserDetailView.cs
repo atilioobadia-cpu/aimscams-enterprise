@@ -17,7 +17,8 @@ public sealed record UserDetailView(
     IReadOnlyList<Guid> BranchIds,
     bool HasWBAAccess,
     bool IsTeller,
-    TellerInfoView? TellerInfo);
+    TellerInfoView? TellerInfo,
+    string? AvatarUrl = null);
 
 public sealed record TellerInfoView(
     Guid BranchId,

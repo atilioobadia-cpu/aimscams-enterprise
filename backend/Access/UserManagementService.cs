@@ -11,7 +11,8 @@ public sealed record UserManagementView(
     string? PhoneNumber,
     bool IsActive,
     bool EmailConfirmed,
-    IReadOnlyList<string> RoleNames);
+    IReadOnlyList<string> RoleNames,
+    string? AvatarUrl = null);
 
 public sealed class UserManagementService(
     UserManager<StaffUser> users,
@@ -25,10 +26,19 @@ public sealed class UserManagementService(
             .OrderBy(u => u.Email)
             .ToListAsync(cancellationToken);
 
+        var avatarTimestamps = await db.StaffUserAvatars
+            .AsNoTracking()
+            .Where(a => a.InstitutionId == institutionId)
+            .Select(a => new { a.UserId, a.UpdatedAtUtc })
+            .ToDictionaryAsync(a => a.UserId, a => a.UpdatedAtUtc, cancellationToken);
+
         var result = new List<UserManagementView>();
         foreach (var user in staffUsers)
         {
             var userRoles = await users.GetRolesAsync(user);
+            var avatarUrl = avatarTimestamps.TryGetValue(user.Id, out var updatedAt)
+                ? $"/api/settings/users/{user.Id}/avatar?v={updatedAt.ToUnixTimeMilliseconds()}"
+                : null;
             result.Add(new UserManagementView(
                 user.Id,
                 user.Email ?? "",
@@ -37,7 +47,8 @@ public sealed class UserManagementService(
                 user.PhoneNumber,
                 !user.IsDisabled,
                 user.EmailConfirmed,
-                userRoles.ToList()));
+                userRoles.ToList(),
+                avatarUrl));
         }
         return result;
     }
@@ -80,6 +91,15 @@ public sealed class UserManagementService(
             }
         }
 
+        var avatarUpdatedAt = await db.StaffUserAvatars
+            .AsNoTracking()
+            .Where(a => a.UserId == userId && a.InstitutionId == institutionId)
+            .Select(a => (DateTimeOffset?)a.UpdatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+        var avatarUrl = avatarUpdatedAt is { } ts
+            ? $"/api/settings/users/{user.Id}/avatar?v={ts.ToUnixTimeMilliseconds()}"
+            : null;
+
         var nameParts = (user.FullName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return new UserDetailView(
             user.Id,
@@ -95,7 +115,8 @@ public sealed class UserManagementService(
             branchIds,
             user.HasWBAAccess,
             user.IsTeller,
-            tellerView);
+            tellerView,
+            avatarUrl);
     }
 
     public async Task UpdateAsync(Guid institutionId, Guid userId, CreateUserInput input, CancellationToken cancellationToken)
