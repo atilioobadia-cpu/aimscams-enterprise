@@ -1101,6 +1101,11 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(x => x.TargetType).HasMaxLength(16).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
             entity.Property(x => x.FailureReason).HasMaxLength(512);
+            entity.Property(x => x.Version)
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken()
+                .HasColumnType("xid")
+                .HasColumnName("xmin");
             entity.HasIndex(x => x.InternalReference).IsUnique();
             entity.HasIndex(x => new { x.InstitutionId, x.CreatedAt });
             entity.ToTable(table =>

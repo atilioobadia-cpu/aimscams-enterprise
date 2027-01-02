@@ -130,6 +130,16 @@ builder.Services.AddRateLimiter(options =>
         o.QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst;
         o.QueueLimit = 0;
     });
+    options.AddPolicy("webhook", httpContext =>
+        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0,
+            }));
 });
 builder.Services.AddSingleton(new SignInPolicy(skipSignInOtp));
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
@@ -4074,6 +4084,30 @@ app.MapPost("/api/access/loan-applications/{id:guid}/documents", async (HttpCont
     if (app is null) return Results.NotFound();
     input.DocumentType = NormalizeLoanDocumentType(input.DocumentType);
     if (input.DocumentType.Length > 64) return Results.BadRequest(new { message = "Document type is too long." });
+    if (input.FileData is { Length: > 0 })
+    {
+        var validation = UploadSecurityValidator.ValidateDocument(input.FileName, input.ContentType, input.FileData);
+        if (!validation.Success)
+            return Results.Json(new { message = validation.Error }, statusCode: validation.StatusCode);
+        input.FileName = validation.SanitizedFileName;
+        input.ContentType = validation.CanonicalContentType;
+    }
+    else
+    {
+        if (!string.IsNullOrWhiteSpace(input.FileName))
+        {
+            if (!UploadSecurityValidator.SanitizeFileName(input.FileName, out var sanitizedName, out var nameError))
+                return Results.BadRequest(new { message = nameError });
+            input.FileName = sanitizedName;
+        }
+        if (!string.IsNullOrWhiteSpace(input.ContentType))
+        {
+            var sanitizedType = UploadSecurityValidator.SanitizeDownloadContentType(input.ContentType);
+            if (string.Equals(sanitizedType, "application/octet-stream", StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { message = "Content type is not allowed." });
+            input.ContentType = sanitizedType;
+        }
+    }
     await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
     input.Version = await db.LoanApplicationDocuments
         .Where(document => document.InstitutionId == user.InstitutionId &&
@@ -4116,12 +4150,15 @@ app.MapPost("/api/access/loan-applications/{id:guid}/documents/upload", async (H
     if (app is null) return Results.NotFound();
     var form = await context.Request.ReadFormAsync(cancellationToken);
     var file = form.Files.GetFile("file");
-    if (file is null || file.Length == 0) return Results.BadRequest(new { message = "A file is required." });
+    var (fileData, readError, readStatusCode) = await UploadSecurityValidator.ReadBoundedFormFileAsync(
+        file, UploadSecurityValidator.MaxDocumentSizeBytes, cancellationToken);
+    if (fileData is null)
+        return Results.Json(new { message = readError }, statusCode: readStatusCode);
+    var validation = UploadSecurityValidator.ValidateDocument(file!.FileName, file.ContentType, fileData);
+    if (!validation.Success)
+        return Results.Json(new { message = validation.Error }, statusCode: validation.StatusCode);
     var documentType = NormalizeLoanDocumentType(form["documentType"].ToString());
     if (documentType.Length > 64) return Results.BadRequest(new { message = "Document type is too long." });
-    using var ms = new MemoryStream();
-    await file.CopyToAsync(ms, cancellationToken);
-    var fileData = ms.ToArray();
     await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
     var version = await db.LoanApplicationDocuments
         .Where(document => document.InstitutionId == user.InstitutionId &&
@@ -4135,9 +4172,9 @@ app.MapPost("/api/access/loan-applications/{id:guid}/documents/upload", async (H
         InstitutionId = user.InstitutionId,
         ApplicationId = id,
         DocumentType = documentType,
-        FileName = file.FileName,
+        FileName = validation.SanitizedFileName,
         Comments = form["comments"].ToString(),
-        ContentType = file.ContentType,
+        ContentType = validation.CanonicalContentType,
         FileData = fileData,
         UploadedAt = DateTimeOffset.UtcNow,
         Version = version + 1,
@@ -4158,7 +4195,7 @@ app.MapPost("/api/access/loan-applications/{id:guid}/documents/upload", async (H
         doc.Version,
         doc.Sha256
     });
-}).RequireAuthorization().DisableAntiforgery();
+}).RequireAuthorization();
 
 app.MapGet("/api/access/loan-applications/{id:guid}/documents/{docId:guid}/download", async (HttpContext context, Guid id, Guid docId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
@@ -4181,9 +4218,13 @@ app.MapGet("/api/access/loan-applications/{id:guid}/documents/{docId:guid}/downl
     db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, auditAction, "success", "database", DateTimeOffset.UtcNow, "LoanApplicationDocument", docId.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["X-Document-SHA256"] = doc.Sha256;
     context.Response.Headers["X-Document-Version"] = doc.Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    return Results.File(doc.FileData, doc.ContentType ?? "application/octet-stream", doc.FileName);
+    return Results.File(
+        doc.FileData,
+        UploadSecurityValidator.SanitizeDownloadContentType(doc.ContentType),
+        UploadSecurityValidator.SanitizeDownloadFileName(doc.FileName));
 }).RequireAuthorization();
 
 app.MapDelete("/api/access/loan-applications/{id:guid}/documents/{docId:guid}", async (HttpContext context, Guid id, Guid docId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -4428,15 +4469,18 @@ app.MapPost("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:g
     if (user is null) user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var form = await context.Request.ReadFormAsync(cancellationToken);
+    var file = form.Files.GetFile("file");
+    var (fileData, readError, readStatusCode) = await UploadSecurityValidator.ReadBoundedFormFileAsync(
+        file, UploadSecurityValidator.MaxDocumentSizeBytes, cancellationToken);
+    if (fileData is null)
+        return Results.Json(new { message = readError }, statusCode: readStatusCode);
+    var validation = UploadSecurityValidator.ValidateDocument(file!.FileName, file.ContentType, fileData);
+    if (!validation.Success)
+        return Results.Json(new { message = validation.Error }, statusCode: validation.StatusCode);
     await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
     var collateral = await db.LoanApplicationCollaterals.FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
     if (collateral is null) return Results.NotFound();
-    var form = await context.Request.ReadFormAsync(cancellationToken);
-    var file = form.Files.GetFile("file");
-    if (file is null || file.Length == 0) return Results.BadRequest(new { message = "A file is required." });
-    using var ms = new MemoryStream();
-    await file.CopyToAsync(ms, cancellationToken);
-    var fileData = ms.ToArray();
     if (collateral.DocumentData is { Length: > 0 } previousFile)
     {
         var previousVersion = Math.Max(collateral.DocumentVersion, 1);
@@ -4465,12 +4509,12 @@ app.MapPost("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:g
     {
         collateral.DocumentVersion = Math.Max(collateral.DocumentVersion, 1);
     }
-    collateral.DocumentFileName = file.FileName;
-    collateral.DocumentContentType = file.ContentType;
+    collateral.DocumentFileName = validation.SanitizedFileName;
+    collateral.DocumentContentType = validation.CanonicalContentType;
     collateral.DocumentData = fileData;
     collateral.DocumentSha256 = DocumentIntegrity.ComputeSha256(fileData);
     collateral.DocumentUploadedAt = DateTimeOffset.UtcNow;
-    if (string.IsNullOrWhiteSpace(collateral.Document)) collateral.Document = file.FileName;
+    if (string.IsNullOrWhiteSpace(collateral.Document)) collateral.Document = validation.SanitizedFileName;
     db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "document-version-uploaded", "success", "database", DateTimeOffset.UtcNow, "LoanApplicationCollateral", collateral.Id.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     await transaction.CommitAsync(cancellationToken);
@@ -4482,7 +4526,7 @@ app.MapPost("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:g
         collateral.DocumentVersion,
         collateral.DocumentSha256
     });
-}).RequireAuthorization().DisableAntiforgery();
+}).RequireAuthorization();
 
 app.MapGet("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:guid}/document/download", async (HttpContext context, Guid id, Guid collateralId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
@@ -4548,10 +4592,14 @@ app.MapGet("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:gu
     db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, auditAction, "success", "database", DateTimeOffset.UtcNow, "LoanApplicationCollateral", collateralId.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["X-Document-SHA256"] = expectedSha256 ?? actualSha256;
     context.Response.Headers["X-Document-Version"] = version.ToString(System.Globalization.CultureInfo.InvariantCulture);
     context.Response.Headers["X-Document-UploadedAt"] = uploadedAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "";
-    return Results.File(fileData, contentType ?? "application/octet-stream", fileName);
+    return Results.File(
+        fileData,
+        UploadSecurityValidator.SanitizeDownloadContentType(contentType),
+        UploadSecurityValidator.SanitizeDownloadFileName(fileName));
 }).RequireAuthorization();
 
 app.MapPost("/api/access/document-audit", async (HttpContext context, [FromBody] DocumentAuditRequest input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -6112,13 +6160,14 @@ app.MapPost("/api/imports/transactions", async (HttpContext context, IFormFile f
     if (scope is null) return Results.Forbid();
     var branchId = await GetAssignedBranchAsync(db, scope, cancellationToken);
     if (!scope.Allows(branchId)) return Results.Forbid();
-    if (!file.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
-        return Results.BadRequest(new { message = "Only CSV files are supported." });
-    if (file.Length > 2 * 1024 * 1024)
-        return Results.BadRequest(new { message = "The uploaded file is too large." });
-    using var stream = new MemoryStream();
-    await file.CopyToAsync(stream, cancellationToken);
-    var (batch, error) = await imports.PreviewAsync(scope, branchId!.Value, file.FileName, stream.ToArray(), cancellationToken);
+    var (bytes, readError, readStatusCode) = await UploadSecurityValidator.ReadBoundedFormFileAsync(
+        file, UploadSecurityValidator.MaxCsvImportSizeBytes, cancellationToken);
+    if (bytes is null)
+        return Results.Json(new { message = readError }, statusCode: readStatusCode);
+    var validation = UploadSecurityValidator.ValidateCsvImport(file.FileName, file.ContentType, bytes);
+    if (!validation.Success)
+        return Results.Json(new { message = validation.Error }, statusCode: validation.StatusCode);
+    var (batch, error) = await imports.PreviewAsync(scope, branchId!.Value, validation.SanitizedFileName, bytes, cancellationToken);
     return batch is null
         ? Results.BadRequest(new { message = error })
         : Results.Created($"/api/imports/transactions/{batch.Id}", await imports.GetAsync(scope, batch.Id, cancellationToken));
@@ -6265,7 +6314,8 @@ app.MapGet("/api/mobile-money/transactions", async (HttpContext context, int? li
 
 app.MapPost("/api/mobile-money/disbursements", async (HttpContext context, [FromBody] InitiateMobileMoneyDisbursementRequest input, [FromServices] MobileMoneyOrchestrationService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var scope = await ResolveBranchScopeAsync(context, users, grants, "transactions.create", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.disburse", cancellationToken)
+        ?? await ResolveBranchScopeAsync(context, users, grants, "transactions.approve", cancellationToken);
     if (scope is null) return Results.Forbid();
     var result = await service.InitiateDisbursementAsync(scope, input, cancellationToken);
     return result.Success
@@ -6396,14 +6446,31 @@ app.MapPut("/api/auto-debit/rules/{id:guid}/status", async (HttpContext context,
 
 app.MapPost("/api/mobile-money/callbacks/{provider}", async (HttpContext context, string provider, [FromServices] MobileMoneyOrchestrationService service, CancellationToken cancellationToken) =>
 {
-    using var reader = new StreamReader(context.Request.Body, Encoding.UTF8);
-    var rawBody = await reader.ReadToEndAsync(cancellationToken);
+    const int maxCallbackBytes = 65_536;
+    if (context.Request.ContentLength is > maxCallbackBytes)
+        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+
+    using var ms = new MemoryStream();
+    var buffer = new byte[8192];
+    var totalRead = 0;
+    while (true)
+    {
+        var remaining = maxCallbackBytes - totalRead + 1;
+        var read = await context.Request.Body.ReadAsync(buffer.AsMemory(0, Math.Min(buffer.Length, remaining)), cancellationToken);
+        if (read == 0) break;
+        totalRead += read;
+        if (totalRead > maxCallbackBytes)
+            return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        ms.Write(buffer, 0, read);
+    }
+
+    var rawBody = Encoding.UTF8.GetString(ms.ToArray());
     var signature = context.Request.Headers["X-Webhook-Signature"].FirstOrDefault();
     var result = await service.ReconcileCallbackAsync(provider, rawBody, signature, cancellationToken);
     return result.Success
         ? Results.Json(new { accepted = true, alreadyProcessed = result.AlreadyProcessed, status = result.Transaction?.Status }, statusCode: result.StatusCode)
         : Results.Json(new { message = result.Error }, statusCode: result.StatusCode);
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("webhook");
 
 app.MapGet("/api/accounting/outbox/messages", async (HttpContext context, string? status, int? limit, [FromServices] OutboxService outbox, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {

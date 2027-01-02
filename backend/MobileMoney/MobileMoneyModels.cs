@@ -17,7 +17,8 @@ public sealed record MobileMoneyPaymentRequest(
     string Currency,
     string InternalReference,
     string Description,
-    string CallbackUrl);
+    string CallbackUrl,
+    bool IsDisbursement = false);
 
 /// <summary>Result of initiating a payment with a provider.</summary>
 public sealed record MobileMoneyPaymentResult(
