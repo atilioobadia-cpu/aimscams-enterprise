@@ -6,6 +6,8 @@ import { ActionButton } from '../ui/ActionButton';
 import { PageHeader } from '../ui/PageHeader';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -86,6 +88,8 @@ export default function MobileMoneyOutboxPage() {
   const [outboxRows, setOutboxRows] = useState<OutboxMessageRow[]>([]);
   const [loadingOutbox, setLoadingOutbox] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [viewingTx, setViewingTx] = useState<MobileMoneyTxRow | null>(null);
+  const [viewingMsg, setViewingMsg] = useState<OutboxMessageRow | null>(null);
 
   const controllerRef = useRef<AbortController | null>(null);
 
@@ -347,7 +351,7 @@ export default function MobileMoneyOutboxPage() {
                   </thead>
                   <tbody>
                     {transactions.filter((tx) => tx.targetType !== 'DISBURSEMENT').map((tx) => (
-                      <tr key={tx.id}>
+                      <tr key={tx.id} {...clickableRowProps(() => setViewingTx(tx))}>
                         <td>{tx.provider}</td>
                         <td>{tx.internalReference}</td>
                         <td>{tx.phoneNumber}</td>
@@ -442,7 +446,7 @@ export default function MobileMoneyOutboxPage() {
                   </thead>
                   <tbody>
                     {transactions.filter((tx) => tx.targetType === 'DISBURSEMENT').map((tx) => (
-                      <tr key={tx.id}>
+                      <tr key={tx.id} {...clickableRowProps(() => setViewingTx(tx))}>
                         <td>{tx.provider}</td>
                         <td>{tx.internalReference}</td>
                         <td>{tx.phoneNumber}</td>
@@ -529,7 +533,7 @@ export default function MobileMoneyOutboxPage() {
                     </thead>
                     <tbody>
                       {outboxRows.map((msg) => (
-                        <tr key={msg.id}>
+                        <tr key={msg.id} {...clickableRowProps(() => setViewingMsg(msg))}>
                           <td>{msg.channel}</td>
                           <td>{msg.eventType}</td>
                           <td>{msg.recipient}</td>
@@ -559,6 +563,43 @@ export default function MobileMoneyOutboxPage() {
           )}
         </div>
       )}
+      <RecordDetailModal
+        open={viewingTx !== null}
+        title={viewingTx ? `Mobile money ${viewingTx.internalReference}` : 'Mobile money details'}
+        onClose={() => setViewingTx(null)}
+        sections={viewingTx ? [{
+          title: 'Transaction details',
+          fields: [
+            { label: 'Provider', value: viewingTx.provider },
+            { label: 'Internal reference', value: viewingTx.internalReference },
+            { label: 'Provider reference', value: viewingTx.providerReference || '—' },
+            { label: 'Phone number', value: viewingTx.phoneNumber },
+            { label: 'Amount', value: `${viewingTx.currency} ${(viewingTx.amountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+            { label: 'Target type', value: viewingTx.targetType },
+            { label: 'Status', value: viewingTx.status },
+            { label: 'Created at', value: new Date(viewingTx.createdAt).toLocaleString() },
+            { label: 'Completed at', value: viewingTx.completedAt ? new Date(viewingTx.completedAt).toLocaleString() : '—' },
+            ...(viewingTx.failureReason ? [{ label: 'Failure reason', value: viewingTx.failureReason, wide: true }] : []),
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingMsg !== null}
+        title="Outbox message details"
+        onClose={() => setViewingMsg(null)}
+        sections={viewingMsg ? [{
+          title: 'Delivery summary',
+          fields: [
+            { label: 'Channel', value: viewingMsg.channel },
+            { label: 'Event type', value: viewingMsg.eventType },
+            { label: 'Recipient', value: viewingMsg.recipient },
+            { label: 'Status', value: viewingMsg.status },
+            { label: 'Attempts', value: `${viewingMsg.attemptCount} / ${viewingMsg.maxAttempts}` },
+            { label: 'Created at', value: new Date(viewingMsg.createdAt).toLocaleString() },
+            ...(viewingMsg.lastError ? [{ label: 'Last error', value: viewingMsg.lastError, wide: true }] : []),
+          ],
+        }] : []}
+      />
     </div>
   );
 }

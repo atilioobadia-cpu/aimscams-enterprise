@@ -1954,3 +1954,116 @@ body .ui-modal .ui-modal-footer button.button-secondary:hover:not(:disabled) {
   border-color: #94a3b8 !important;
   color: #0f172a !important;
 }
+
+/* Unified clickable table rows and modernized detail modal helpers */
+.ui-row-clickable,
+.client-row-clickable {
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.ui-row-clickable td,
+.client-row-clickable td {
+  cursor: pointer;
+}
+
+.ui-row-clickable:hover td,
+.ui-row-clickable:hover th[scope="row"],
+.client-row-clickable:hover td,
+.client-row-clickable:hover th[scope="row"] {
+  background: color-mix(in srgb, var(--color-blue) 7%, var(--color-surface)) !important;
+}
+
+.ui-row-clickable:focus-visible,
+.client-row-clickable:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.record-detail-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.record-detail-header-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-2, #f8fafc);
+}
+
+.record-detail-header-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.record-detail-header-meta strong {
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.record-detail-header-meta span {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.record-detail-body-box {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-2, #f8fafc);
+  color: var(--color-text);
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.record-detail-subtable-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.record-detail-subtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.record-detail-subtable th,
+.record-detail-subtable td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.record-detail-subtable thead th {
+  background: var(--color-surface-2, #f8fafc);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.record-detail-subtable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.record-detail-subtable .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-row-clickable,
+  .client-row-clickable {
+    transition: none;
+  }
+}

@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { clickableRowProps } from '../ui/rowClick';
 import {
   ArrowDownToLine,
   ArrowLeftRight,
@@ -580,7 +581,7 @@ export default function TellerPage() {
                       </td>
                     </tr>
                   ) : historyPaging.visibleRows.map((row, index) => (
-                    <tr key={row.id} onClick={() => setSelected(row)}>
+                    <tr key={row.id} {...clickableRowProps(() => setSelected(row))}>
                       <td className="ui-serial-number">{(historyPaging.page - 1) * historyPaging.pageSize + index + 1}</td>
                       {historyColumns.filter((column) => visibleHistoryColumns.has(column)).map((column) => (
                         <td key={column} className={column === 'Amount (TZS)' ? 'loan-money-cell' : undefined}>
@@ -673,7 +674,7 @@ export default function TellerPage() {
                       </td>
                     </tr>
                   ) : requestPaging.visibleRows.map((row, index) => (
-                    <tr key={row.id} onClick={() => setSelected(row)}>
+                    <tr key={row.id} {...clickableRowProps(() => setSelected(row))}>
                       <td className="ui-serial-number">{(requestPaging.page - 1) * requestPaging.pageSize + index + 1}</td>
                       {requestColumns.filter((column) => visibleRequestColumns.has(column)).map((column) => (
                         <td key={column} className={column === 'Amount (TZS)' ? 'loan-money-cell' : undefined}>

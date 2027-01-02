@@ -8,6 +8,8 @@ import { DatePicker } from '../ui/DatePicker';
 import { PageHeader } from '../ui/PageHeader';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -93,6 +95,7 @@ export default function CollectionSheetPage() {
   const [reference, setReference] = useState('');
 
   const [preview, setPreview] = useState<CollectionSheetPreview | null>(null);
+  const [viewingBatch, setViewingBatch] = useState<CollectionSheetBatchRow | null>(null);
   const [entries, setEntries] = useState<Record<string, EditableMemberEntry>>({});
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -419,7 +422,7 @@ export default function CollectionSheetPage() {
                   </thead>
                   <tbody>
                     {history.map((batch) => (
-                      <tr key={batch.id}>
+                      <tr key={batch.id} {...clickableRowProps(() => setViewingBatch(batch))}>
                         <td>{batch.meetingDate}</td>
                         <td>{groupNameById.get(batch.groupId) ?? batch.groupId}</td>
                         <td>{batch.attendanceCount}</td>
@@ -436,6 +439,24 @@ export default function CollectionSheetPage() {
           </div>
         </div>
       )}
+      <RecordDetailModal
+        open={viewingBatch !== null}
+        title="Collection sheet batch details"
+        onClose={() => setViewingBatch(null)}
+        sections={viewingBatch ? [{
+          title: 'Batch summary',
+          fields: [
+            { label: 'Batch ID', value: viewingBatch.id },
+            { label: 'Group', value: groupNameById.get(viewingBatch.groupId) ?? viewingBatch.groupId },
+            { label: 'Meeting date', value: viewingBatch.meetingDate },
+            { label: 'Status', value: viewingBatch.status },
+            { label: 'Attendance count', value: String(viewingBatch.attendanceCount) },
+            { label: 'Submitted transactions', value: String(viewingBatch.submittedTransactionCount) },
+            { label: 'Loans collected', value: formatTzs(viewingBatch.totalLoanCollectedMinorUnits) },
+            { label: 'Savings collected', value: formatTzs(viewingBatch.totalSavingsCollectedMinorUnits) },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

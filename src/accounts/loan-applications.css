@@ -146,11 +146,11 @@
 }
 
 .loan-applications-table tbody tr {
-  cursor: pointer;
+  cursor: default;
 }
 
 .loan-applications-table tbody tr td {
-  cursor: pointer;
+  cursor: inherit;
 }
 
 .loan-applications-table tbody tr:hover td {

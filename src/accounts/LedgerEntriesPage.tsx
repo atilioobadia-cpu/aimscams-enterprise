@@ -20,6 +20,8 @@ import { downloadPdf } from '../ui/downloadPdf';
 import { notify } from '../ui/notify';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { formatMinorUnits } from './TransactionActionDialog';
 import '../accounts/loan-applications.css';
@@ -89,6 +91,7 @@ export default function LedgerEntriesPage() {
   const [ledgerOptions, setLedgerOptions] = useState<readonly PostingOption[]>([]);
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<JournalLineView | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -360,7 +363,7 @@ export default function LedgerEntriesPage() {
                   </td>
                 </tr>
               ) : visibleRows.map((row, index) => (
-                <tr key={row.id}>
+                <tr key={row.id} {...clickableRowProps(() => setViewing(row))}>
                   <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                   {visibleColumnList.map((column) => (
                     <td
@@ -377,6 +380,26 @@ export default function LedgerEntriesPage() {
           {pagination}
         </div>
       </section>
+
+      <RecordDetailModal
+        open={viewing !== null}
+        title={viewing ? `Ledger entry ${viewing.entryNumber || ''}` : 'Ledger entry details'}
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Posting details',
+          fields: [
+            { label: 'Entry number', value: viewing.entryNumber || '—' },
+            { label: 'Transaction number', value: viewing.transactionNumber || '—' },
+            { label: 'Entry type', value: viewing.transactionType ? formatEntryType(String(viewing.transactionType)) : '—' },
+            { label: 'Posting date', value: viewing.postingDate || '—' },
+            { label: 'Ledger code', value: viewing.ledgerCode ? `[${viewing.ledgerCode}]` : '—' },
+            { label: 'Ledger name', value: viewing.ledgerName || '—' },
+            { label: 'Debit (TZS)', value: Number(viewing.debitMinorUnits ?? 0) > 0 ? formatMinorUnits(Number(viewing.debitMinorUnits)) : '—' },
+            { label: 'Credit (TZS)', value: Number(viewing.creditMinorUnits ?? 0) > 0 ? formatMinorUnits(Number(viewing.creditMinorUnits)) : '—' },
+            { label: 'Memo', value: viewing.memo || viewing.transactionNarration || '—', wide: true },
+          ],
+        }] : []}
+      />
     </>
   );
 }

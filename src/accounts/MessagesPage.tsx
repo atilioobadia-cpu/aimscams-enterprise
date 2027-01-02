@@ -21,6 +21,8 @@ import { notify } from '../ui/notify';
 import { usePagedRows } from '../ui/Pagination';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './messages-page.css';
@@ -92,6 +94,7 @@ export default function MessagesPage() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<MessageLog | Recipient | null>(null);
 
   async function loadData() {
     setLoading(true);
@@ -346,7 +349,7 @@ export default function MessagesPage() {
                     </td>
                   </tr>
                 ) : visibleRows.map((row, index) => (
-                  <tr key={row.id}>
+                  <tr key={row.id} {...clickableRowProps(() => setViewing(row))}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     {columns.map((column) => {
                       if (!visible.has(column)) return null;
@@ -398,6 +401,30 @@ export default function MessagesPage() {
           </div>
         </div>
       </section>
+
+      <RecordDetailModal
+        open={viewing !== null}
+        title={viewing && 'date' in viewing ? 'Message log details' : 'Recipient details'}
+        onClose={() => setViewing(null)}
+        sections={viewing && 'date' in viewing ? [{
+          title: 'Delivery details',
+          fields: [
+            { label: 'Date', value: formatDateTime(viewing.date) },
+            { label: 'Recipient', value: viewing.recipient || '—' },
+            { label: 'Email address', value: viewing.email ? maskEmail(viewing.email) : '—' },
+            { label: 'Sending status', value: <span className={`loan-status-pill ${statusPillClass(viewing.sendingStatus)}`}>{viewing.sendingStatus}</span> },
+            { label: 'Message type', value: viewing.messageType || '—' },
+            { label: 'Template', value: viewing.template || '—', wide: true },
+          ],
+        }] : viewing && 'name' in viewing ? [{
+          title: 'Verified email recipient',
+          fields: [
+            { label: 'Full name', value: viewing.name },
+            { label: 'Email address', value: maskEmail(viewing.email) },
+            { label: 'Email verification', value: <span className="loan-status-pill is-active">Verified</span> },
+          ],
+        }] : []}
+      />
 
       <DialogShell
         title="Send email to a member"

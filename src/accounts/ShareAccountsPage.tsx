@@ -8,6 +8,8 @@ import { DatePicker } from '../ui/DatePicker';
 import { PageHeader } from '../ui/PageHeader';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -111,6 +113,10 @@ export default function ShareAccountsPage() {
   const [selectedDeclarationId, setSelectedDeclarationId] = useState<string>('');
   const [payouts, setPayouts] = useState<ShareDividendPayoutRow[]>([]);
   const [loadingPayouts, setLoadingPayouts] = useState(false);
+  const [viewingAccount, setViewingAccount] = useState<ShareAccountRow | null>(null);
+  const [viewingProduct, setViewingProduct] = useState<ShareProductRow | null>(null);
+  const [viewingDeclaration, setViewingDeclaration] = useState<ShareDividendRow | null>(null);
+  const [viewingPayout, setViewingPayout] = useState<ShareDividendPayoutRow | null>(null);
 
   // Open account form
   const [openClientId, setOpenClientId] = useState('');
@@ -544,7 +550,7 @@ export default function ShareAccountsPage() {
                     {accounts.map((account) => {
                       const product = account.shareProductId ? productById.get(account.shareProductId) : undefined;
                       return (
-                        <tr key={account.id}>
+                        <tr key={account.id} {...clickableRowProps(() => setViewingAccount(account))}>
                           <td>{account.accountNumber}</td>
                           <td>{clientNameById.get(account.clientId) ?? account.clientId}</td>
                           <td>{product?.name ?? 'Unlinked'}</td>
@@ -752,7 +758,7 @@ export default function ShareAccountsPage() {
                   </thead>
                   <tbody>
                     {products.map((product) => (
-                      <tr key={product.id}>
+                      <tr key={product.id} {...clickableRowProps(() => setViewingProduct(product))}>
                         <td>{product.name}</td>
                         <td>{formatTzs(product.parValueMinorUnits)}</td>
                         <td>{product.minimumUnits}</td>
@@ -902,7 +908,7 @@ export default function ShareAccountsPage() {
                   </thead>
                   <tbody>
                     {dividends.map((declaration) => (
-                      <tr key={declaration.id}>
+                      <tr key={declaration.id} {...clickableRowProps(() => setViewingDeclaration(declaration))}>
                         <td>{declaration.financialYearLabel}</td>
                         <td>{productById.get(declaration.shareProductId)?.name ?? declaration.shareProductId}</td>
                         <td>{declaration.cutoffDate}</td>
@@ -966,7 +972,7 @@ export default function ShareAccountsPage() {
                     </thead>
                     <tbody>
                       {payouts.map((payout) => (
-                        <tr key={payout.id}>
+                        <tr key={payout.id} {...clickableRowProps(() => setViewingPayout(payout))}>
                           <td>{clientNameById.get(payout.clientId) ?? payout.clientId}</td>
                           <td>{payout.eligibleUnits}</td>
                           <td>{formatTzs(payout.amountMinorUnits)}</td>
@@ -1003,6 +1009,69 @@ export default function ShareAccountsPage() {
           }}
         />
       )}
+
+      <RecordDetailModal
+        open={viewingAccount !== null}
+        title={viewingAccount ? `Share account ${viewingAccount.accountNumber}` : 'Share account details'}
+        onClose={() => setViewingAccount(null)}
+        sections={viewingAccount ? [{
+          title: 'Account summary',
+          fields: [
+            { label: 'Account number', value: viewingAccount.accountNumber },
+            { label: 'Member', value: clientNameById.get(viewingAccount.clientId) ?? viewingAccount.clientId },
+            { label: 'Product', value: (viewingAccount.shareProductId ? productById.get(viewingAccount.shareProductId)?.name : null) ?? 'Unlinked' },
+            { label: 'Units held', value: String(viewingAccount.units) },
+            { label: 'Total paid', value: formatTzs(viewingAccount.totalPaidMinorUnits) },
+            { label: 'Status', value: viewingAccount.status },
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingProduct !== null}
+        title={viewingProduct ? viewingProduct.name : 'Share product details'}
+        onClose={() => setViewingProduct(null)}
+        sections={viewingProduct ? [{
+          title: 'Product details',
+          fields: [
+            { label: 'Name', value: viewingProduct.name },
+            { label: 'Par value', value: formatTzs(viewingProduct.parValueMinorUnits) },
+            { label: 'Units range', value: `${viewingProduct.minimumUnits} – ${viewingProduct.maximumUnits}` },
+            { label: 'Lock-in (days)', value: String(viewingProduct.lockInDays) },
+            { label: 'Status', value: viewingProduct.isActive ? 'Active' : 'Inactive' },
+            ...(viewingProduct.description ? [{ label: 'Description', value: viewingProduct.description, wide: true }] : []),
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingDeclaration !== null}
+        title="Dividend declaration details"
+        onClose={() => setViewingDeclaration(null)}
+        sections={viewingDeclaration ? [{
+          title: 'Declaration summary',
+          fields: [
+            { label: 'Financial year', value: viewingDeclaration.financialYearLabel },
+            { label: 'Cutoff date', value: viewingDeclaration.cutoffDate },
+            { label: 'Dividend rate', value: `${viewingDeclaration.ratePercent}%` },
+            { label: 'Total payout', value: formatTzs(viewingDeclaration.totalPayoutMinorUnits) },
+            { label: 'Status', value: viewingDeclaration.status },
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingPayout !== null}
+        title="Dividend payout details"
+        onClose={() => setViewingPayout(null)}
+        sections={viewingPayout ? [{
+          title: 'Payout summary',
+          fields: [
+            { label: 'Member', value: clientNameById.get(viewingPayout.clientId) ?? viewingPayout.clientId },
+            { label: 'Eligible units', value: String(viewingPayout.eligibleUnits) },
+            { label: 'Amount', value: formatTzs(viewingPayout.amountMinorUnits) },
+            { label: 'Status', value: viewingPayout.status },
+            { label: 'Paid at', value: viewingPayout.paidAt ? new Date(viewingPayout.paidAt).toLocaleString() : '—' },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

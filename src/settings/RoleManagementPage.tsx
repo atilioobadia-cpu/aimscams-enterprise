@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit, ShieldCheck, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Save, X, Search, RotateCcw, TableColumnsSplit, ShieldCheck, Trash2 } from 'lucide-react';
 import { STANDARD_ROLE_TEMPLATES } from './roleTemplates';
 import { useAuth } from '../session/AuthProvider';
 import { csrfHeaders } from '../api/csrf';
 import { ActionButton } from '../ui/ActionButton';
 import { DialogShell } from '../ui/DialogShell';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
@@ -155,6 +157,7 @@ export default function RoleManagementPage() {
   const [showTemplateConfirm, setShowTemplateConfirm] = useState(false);
   const [seedingRoles, setSeedingRoles] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<RoleView | null>(null);
+  const [viewingRole, setViewingRole] = useState<RoleView | null>(null);
   const [deletingRole, setDeletingRole] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tab, setTab] = useState<'details' | 'permissions'>('details');
@@ -400,7 +403,7 @@ export default function RoleManagementPage() {
                 </thead>
                 <tbody>
                   {visibleRows.map((r, index) => (
-                    <tr key={r.id}>
+                    <tr key={r.id} {...clickableRowProps(() => setViewingRole(r))}>
                       <td className="clients-serial">{(page - 1) * pageSize + index + 1}</td>
                     {visibleColumns.has('name') && <th scope="row">{r.name}</th>}
                     {visibleColumns.has('displayName') && <td>{r.displayName || r.name}</td>}
@@ -492,6 +495,40 @@ export default function RoleManagementPage() {
       >
         <p>Creates the 17 recommended role templates with least-privilege grants. Existing roles and permissions remain unchanged.</p>
       </DialogShell>
+      <RecordDetailModal
+        open={viewingRole !== null}
+        title={viewingRole ? `Role: ${viewingRole.displayName || viewingRole.name}` : 'Role details'}
+        onClose={() => setViewingRole(null)}
+        sections={viewingRole ? [{
+          title: 'Role summary',
+          fields: [
+            { label: 'Role name', value: viewingRole.name },
+            { label: 'Display name', value: viewingRole.displayName || viewingRole.name },
+            { label: 'Status', value: viewingRole.isTemplate ? 'Not created (template)' : 'Active' },
+            { label: 'Permission count', value: String(viewingRole.permissions.length) },
+          ],
+        }] : []}
+        extraContent={viewingRole && viewingRole.permissions.length > 0 ? (
+          <div className="record-detail-body-box">
+            {viewingRole.permissions.join(', ')}
+          </div>
+        ) : undefined}
+        actions={viewingRole && !viewingRole.isTemplate ? (
+          <ActionButton
+            type="button"
+            icon={<Pencil />}
+            className="button-primary"
+            onClick={() => {
+              const id = viewingRole.id;
+              setViewingRole(null);
+              void openEdit(id);
+            }}
+          >
+            Edit role
+          </ActionButton>
+        ) : undefined}
+      />
+
       <DialogShell
         title="Delete role"
         open={pendingDelete !== null}

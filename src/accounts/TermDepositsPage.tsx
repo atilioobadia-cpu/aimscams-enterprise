@@ -8,6 +8,8 @@ import { DatePicker } from '../ui/DatePicker';
 import { PageHeader } from '../ui/PageHeader';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -109,6 +111,8 @@ export default function TermDepositsPage() {
   const [openMaturityAction, setOpenMaturityAction] = useState<'PAYOUT_SAVINGS' | 'ROLLOVER'>('PAYOUT_SAVINGS');
   const [openInstallmentCount, setOpenInstallmentCount] = useState('3');
   const [openingAccount, setOpeningAccount] = useState(false);
+  const [viewingAccount, setViewingAccount] = useState<TermDepositAccountRow | null>(null);
+  const [viewingProduct, setViewingProduct] = useState<TermDepositProductRow | null>(null);
 
   // Create product form
   const [prodName, setProdName] = useState('');
@@ -405,7 +409,7 @@ export default function TermDepositsPage() {
                   </thead>
                   <tbody>
                     {accounts.map((acct) => (
-                      <tr key={acct.id}>
+                      <tr key={acct.id} {...clickableRowProps(() => setViewingAccount(acct))}>
                         <td>{acct.accountNumber}</td>
                         <td>{clientById.get(acct.clientId) ?? acct.clientId}</td>
                         <td>{acct.depositType}</td>
@@ -552,7 +556,7 @@ export default function TermDepositsPage() {
                   </thead>
                   <tbody>
                     {products.map((product) => (
-                      <tr key={product.id}>
+                      <tr key={product.id} {...clickableRowProps(() => setViewingProduct(product))}>
                         <td>{product.name}</td>
                         <td>{product.depositType}</td>
                         <td>{product.minTenureDays} - {product.maxTenureDays} days</td>
@@ -722,6 +726,41 @@ export default function TermDepositsPage() {
           </div>
         </div>
       )}
+      <RecordDetailModal
+        open={viewingAccount !== null}
+        title={viewingAccount ? `Term deposit ${viewingAccount.accountNumber}` : 'Term deposit details'}
+        onClose={() => setViewingAccount(null)}
+        sections={viewingAccount ? [{
+          title: 'Account summary',
+          fields: [
+            { label: 'Account number', value: viewingAccount.accountNumber },
+            { label: 'Member', value: clientById.get(viewingAccount.clientId) ?? viewingAccount.clientId },
+            { label: 'Deposit type', value: viewingAccount.depositType },
+            { label: 'Principal', value: formatTzs(viewingAccount.principalMinorUnits) },
+            { label: 'Accrued interest', value: formatTzs(viewingAccount.accruedInterestMinorUnits) },
+            { label: 'Annual rate', value: `${viewingAccount.annualInterestRatePercent}%` },
+            { label: 'Maturity date', value: viewingAccount.maturityDate },
+            { label: 'Maturity action', value: viewingAccount.maturityAction },
+            { label: 'Status', value: viewingAccount.status },
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingProduct !== null}
+        title={viewingProduct ? viewingProduct.name : 'Term deposit product'}
+        onClose={() => setViewingProduct(null)}
+        sections={viewingProduct ? [{
+          title: 'Product details',
+          fields: [
+            { label: 'Product name', value: viewingProduct.name },
+            { label: 'Deposit type', value: viewingProduct.depositType },
+            { label: 'Annual interest rate', value: `${viewingProduct.annualInterestRatePercent}%` },
+            { label: 'Principal range', value: `${formatTzs(viewingProduct.minPrincipalMinorUnits)} – ${formatTzs(viewingProduct.maxPrincipalMinorUnits)}` },
+            { label: 'Tenure range (days)', value: `${viewingProduct.minTenureDays} – ${viewingProduct.maxTenureDays}` },
+            { label: 'Status', value: viewingProduct.isActive ? 'Active' : 'Inactive' },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

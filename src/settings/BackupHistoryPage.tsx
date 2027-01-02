@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiSend, isApiError } from '../api/client';
 import { formatDateTime } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import './branches.css';
@@ -25,6 +27,7 @@ export default function BackupHistoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [running, setRunning] = useState(false);
+  const [viewing, setViewing] = useState<BackupRecord | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
@@ -81,7 +84,7 @@ export default function BackupHistoryPage() {
           <thead><tr><th>Started</th><th>Status</th><th>Database</th><th>Size</th><th>Source</th><th>Error</th></tr></thead>
           <tbody>
             {records.map(r => (
-              <tr key={r.id}>
+              <tr key={r.id} {...clickableRowProps(() => setViewing(r))}>
                 <td>{formatDateTime(r.startedAt)}</td>
                 <td>{r.status}</td>
                 <td>{r.databaseName}</td>
@@ -93,6 +96,25 @@ export default function BackupHistoryPage() {
           </tbody>
         </table>
       )}
+      <RecordDetailModal
+        open={viewing !== null}
+        title="Backup execution details"
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Backup run',
+          fields: [
+            { label: 'Database', value: viewing.databaseName },
+            { label: 'Status', value: viewing.status },
+            { label: 'Trigger source', value: viewing.triggerSource },
+            { label: 'Started at', value: formatDateTime(viewing.startedAt) },
+            { label: 'Completed at', value: viewing.completedAt ? formatDateTime(viewing.completedAt) : '—' },
+            { label: 'Size (bytes)', value: viewing.fileSizeBytes != null ? String(viewing.fileSizeBytes) : '—' },
+            { label: 'File path', value: viewing.filePath || '—', wide: true },
+            { label: 'SHA-256', value: viewing.sha256 || '—', wide: true },
+            ...(viewing.error ? [{ label: 'Error', value: viewing.error, wide: true }] : []),
+          ],
+        }] : []}
+      />
     </div>
   );
 }

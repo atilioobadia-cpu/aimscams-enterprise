@@ -21,6 +21,8 @@ import { formatDate } from '../ui/format';
 import { notify } from '../ui/notify';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './asset-forms.css';
@@ -167,6 +169,7 @@ export default function FixedAssetsPage() {
 
   // Import Fixed Assets dialog state
   const [showImportDialog, setShowImportDialog] = useState(false);
+  const [viewingAsset, setViewingAsset] = useState<FixedAsset | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -497,7 +500,7 @@ export default function FixedAssetsPage() {
                   </td>
                 </tr>
               ) : visibleRows.map((asset, index) => (
-                <tr key={asset.id}>
+                <tr key={asset.id} {...clickableRowProps(() => setViewingAsset(asset))}>
                   <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                   {colVisible('Asset name') && <td>{asset.name}</td>}
                   {colVisible('Asset number') && <td>{asset.assetNumber}</td>}
@@ -515,6 +518,28 @@ export default function FixedAssetsPage() {
           {pagination}
         </div>
       </section>
+
+      <RecordDetailModal
+        open={viewingAsset !== null}
+        title={viewingAsset ? viewingAsset.name : 'Fixed asset details'}
+        onClose={() => setViewingAsset(null)}
+        sections={viewingAsset ? [{
+          title: 'Asset summary',
+          fields: [
+            { label: 'Asset name', value: viewingAsset.name },
+            { label: 'Asset number', value: viewingAsset.assetNumber || '—' },
+            { label: 'Asset type', value: viewingAsset.assetType || '—' },
+            { label: 'Status', value: <span className={`loan-status-pill ${statusPillClass(viewingAsset.status)}`}>{statusLabel(viewingAsset.status)}</span> },
+            { label: 'Purchase date', value: formatDate(viewingAsset.purchaseDate) },
+            { label: 'Entry date', value: formatDate(viewingAsset.entryDate) },
+            { label: 'Asset value (TZS)', value: money(viewingAsset.assetValueMinorUnits) },
+            { label: 'Increase in value', value: money(viewingAsset.increaseInValueMinorUnits) },
+            { label: 'Accumulated depreciation', value: money(viewingAsset.accumulatedDepreciationMinorUnits) },
+            { label: 'Fair / book value', value: viewingAsset.fairBookValueMinorUnits != null ? money(viewingAsset.fairBookValueMinorUnits) : '—' },
+            { label: 'Supplier', value: viewingAsset.supplierName || '—', wide: true },
+          ],
+        }] : []}
+      />
 
       <DialogShell
         title="Add Fixed Asset"

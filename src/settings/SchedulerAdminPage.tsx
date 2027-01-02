@@ -3,6 +3,8 @@ import { Play } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PageHeader } from '../ui/PageHeader';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import './branches.css';
@@ -81,6 +83,8 @@ export default function SchedulerAdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [viewingStep, setViewingStep] = useState<CobStepRow | null>(null);
+  const [viewingRun, setViewingRun] = useState<RunHistory | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
@@ -152,7 +156,7 @@ export default function SchedulerAdminPage() {
               <thead><tr><th>#</th><th>Step</th><th>Status</th><th>Items</th><th>Summary</th><th>Error</th></tr></thead>
               <tbody>
                 {cob.latestSteps.map((step) => (
-                  <tr key={step.id}>
+                  <tr key={step.id} {...clickableRowProps(() => setViewingStep(step))}>
                     <td>{step.stepOrder}</td>
                     <td>{step.stepName}</td>
                     <td>{step.status}</td>
@@ -198,7 +202,7 @@ export default function SchedulerAdminPage() {
             <thead><tr><th>Date</th><th>Status</th><th>Processed</th><th>Accrued</th><th>Skipped</th><th>Failed</th><th>Accrued (TZS)</th><th>Source</th><th>Error</th></tr></thead>
             <tbody>
               {history.map(h => (
-                <tr key={h.id}>
+                <tr key={h.id} {...clickableRowProps(() => setViewingRun(h))}>
                   <td>{h.asOfDate}</td>
                   <td>{h.status}</td>
                   <td>{h.loansProcessed}</td>
@@ -214,6 +218,43 @@ export default function SchedulerAdminPage() {
           </table>
         )}
       </div>
+      <RecordDetailModal
+        open={viewingStep !== null}
+        title={viewingStep ? `COB Step ${viewingStep.stepOrder}: ${viewingStep.stepName}` : 'COB step details'}
+        onClose={() => setViewingStep(null)}
+        sections={viewingStep ? [{
+          title: 'Step execution',
+          fields: [
+            { label: 'Order', value: String(viewingStep.stepOrder) },
+            { label: 'Step name', value: viewingStep.stepName },
+            { label: 'Status', value: viewingStep.status },
+            { label: 'Items processed', value: String(viewingStep.itemsProcessed) },
+            { label: 'Summary', value: viewingStep.summary || '—', wide: true },
+            ...(viewingStep.error ? [{ label: 'Error', value: viewingStep.error, wide: true }] : []),
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingRun !== null}
+        title={viewingRun ? `Accrual run ${viewingRun.asOfDate}` : 'Accrual run details'}
+        onClose={() => setViewingRun(null)}
+        sections={viewingRun ? [{
+          title: 'Execution summary',
+          fields: [
+            { label: 'As-of date', value: viewingRun.asOfDate },
+            { label: 'Status', value: viewingRun.status },
+            { label: 'Trigger source', value: viewingRun.triggerSource },
+            { label: 'Started at', value: viewingRun.startedAt },
+            { label: 'Completed at', value: viewingRun.completedAt || '—' },
+            { label: 'Loans processed', value: String(viewingRun.loansProcessed) },
+            { label: 'Loans accrued', value: String(viewingRun.loansAccrued) },
+            { label: 'Loans skipped', value: String(viewingRun.loansSkipped) },
+            { label: 'Loans failed', value: String(viewingRun.loansFailed) },
+            { label: 'Accrued (TZS)', value: (viewingRun.accruedMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+            ...(viewingRun.error ? [{ label: 'Error', value: viewingRun.error, wide: true }] : []),
+          ],
+        }] : []}
+      />
     </div>
   );
 }

@@ -7,6 +7,8 @@ import { DatePicker } from '../ui/DatePicker';
 import { DialogShell } from '../ui/DialogShell';
 import { PageHeader } from '../ui/PageHeader';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { formatMoney } from '../ui/format';
@@ -88,6 +90,7 @@ export default function AutoDebitPage() {
   const [nextExecutionDate, setNextExecutionDate] = useState(nextMonthIso());
   const [consentReference, setConsentReference] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<AutoDebitRuleRow | null>(null);
+  const [viewing, setViewing] = useState<AutoDebitRuleRow | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -303,7 +306,7 @@ export default function AutoDebitPage() {
               </thead>
               <tbody>
                 {filteredRules.map((row) => (
-                  <tr key={row.id}>
+                  <tr key={row.id} {...clickableRowProps(() => setViewing(row))}>
                     <td>{row.accountNumber}</td>
                     <td>{row.memberName}</td>
                     <td>{row.sourceAccount}</td>
@@ -342,6 +345,27 @@ export default function AutoDebitPage() {
           </div>
         )}
       </div>
+
+      <RecordDetailModal
+        open={viewing !== null}
+        title="Auto-debit rule details"
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Standing instruction details',
+          fields: [
+            { label: 'Loan account', value: viewing.accountNumber },
+            { label: 'Member', value: viewing.memberName },
+            { label: 'Source savings', value: `${viewing.sourceAccount} (${viewing.sourceProduct})` },
+            { label: 'Amount', value: money(viewing.amountMinorUnits) },
+            { label: 'Schedule', value: `Every ${viewing.interval} ${viewing.frequency}` },
+            { label: 'Next run date', value: viewing.nextExecutionDate },
+            { label: 'Status', value: viewing.status },
+            { label: 'Executions', value: String(viewing.executionCount) },
+            { label: 'Last executed', value: viewing.lastExecutedAt ? new Date(viewing.lastExecutedAt).toLocaleString() : 'Never' },
+            { label: 'Consent reference', value: viewing.consentReference || '—', wide: true },
+          ],
+        }] : []}
+      />
 
       <DialogShell
         title="Add auto-debit rule"

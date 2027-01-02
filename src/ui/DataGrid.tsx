@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { clickableRowProps } from './rowClick';
 
 export type Column<T> = {
   key: string;
@@ -13,12 +14,13 @@ type DataGridProps<T> = {
   columns: readonly Column<T>[];
   rows: readonly T[];
   rowKey: (row: T) => string;
+  onRowClick?: (row: T) => void;
   empty?: ReactNode;
   footer?: ReactNode;
   serialOffset?: number;
 };
 
-export function DataGrid<T>({ caption, columns, rows, rowKey, empty, footer, serialOffset = 0 }: DataGridProps<T>) {
+export function DataGrid<T>({ caption, columns, rows, rowKey, onRowClick, empty, footer, serialOffset = 0 }: DataGridProps<T>) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const allSelected = rows.length > 0 && rows.every((row) => selected.has(rowKey(row)));
   return (
@@ -39,7 +41,7 @@ export function DataGrid<T>({ caption, columns, rows, rowKey, empty, footer, ser
           </thead>
           <tbody>
             {rows.map((row, index) => (
-              <tr key={rowKey(row)}>
+              <tr key={rowKey(row)} {...(onRowClick ? clickableRowProps(() => onRowClick(row)) : {})}>
                 <td className="ui-select-column"><input type="checkbox" aria-label={`Select ${rowKey(row)}`} checked={selected.has(rowKey(row))} onChange={(event) => setSelected((current) => { const next = new Set(current); if (event.target.checked) next.add(rowKey(row)); else next.delete(rowKey(row)); return next; })} /></td>
                 <td className="ui-serial-number">{serialOffset + index + 1}</td>
                 {columns.map((column) => (

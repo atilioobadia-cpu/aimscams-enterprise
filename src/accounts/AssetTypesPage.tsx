@@ -19,6 +19,8 @@ import { formatDate } from '../ui/format';
 import { usePagedRows } from '../ui/Pagination';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './asset-forms.css';
@@ -77,6 +79,8 @@ export default function AssetTypesPage() {
   const [showExtraFilters, setShowExtraFilters] = useState(false);
   const [showAssetTypeDialog, setShowAssetTypeDialog] = useState(false);
   const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [viewingType, setViewingType] = useState<AssetTypeSummary | null>(null);
+  const [viewingAllocation, setViewingAllocation] = useState<FixedAssetRecord | null>(null);
   const [visibleTypeColumns, setVisibleTypeColumns] = useState<Set<string>>(() => new Set(assetTypeColumns));
   const [visibleAllocationColumns, setVisibleAllocationColumns] = useState<Set<string>>(() => new Set(assetAllocationColumns));
 
@@ -309,7 +313,7 @@ export default function AssetTypesPage() {
                         </td>
                       </tr>
                     ) : typePaging.visibleRows.map((row, index) => (
-                      <tr key={row.id}>
+                      <tr key={row.id} {...clickableRowProps(() => setViewingType(row))}>
                         <td className="ui-serial-number">{(typePaging.page - 1) * typePaging.pageSize + index + 1}</td>
                         {typeColVisible('Name') && <td>{row.name}</td>}
                         {typeColVisible('Linked Assets') && <td>{row.count}</td>}
@@ -430,7 +434,7 @@ export default function AssetTypesPage() {
                         </td>
                       </tr>
                     ) : allocationPaging.visibleRows.map((asset, index) => (
-                      <tr key={asset.id}>
+                      <tr key={asset.id} {...clickableRowProps(() => setViewingAllocation(asset))}>
                         <td className="ui-serial-number">{(allocationPaging.page - 1) * allocationPaging.pageSize + index + 1}</td>
                         {allocColVisible('External Asset ID') && <td>{asset.assetNumber || '—'}</td>}
                         {allocColVisible('Name') && <td>{asset.name || '—'}</td>}
@@ -513,6 +517,40 @@ export default function AssetTypesPage() {
           </p>
         </fieldset>
       </DialogShell>
+
+      <RecordDetailModal
+        open={viewingType !== null}
+        title={viewingType ? viewingType.name : 'Asset type details'}
+        onClose={() => setViewingType(null)}
+        sections={viewingType ? [{
+          title: 'Asset type summary',
+          fields: [
+            { label: 'Asset type', value: viewingType.name },
+            { label: 'Linked assets', value: String(viewingType.count) },
+            { label: 'Ledger', value: viewingType.ledger || '—' },
+          ],
+        }] : []}
+      />
+
+      <RecordDetailModal
+        open={viewingAllocation !== null}
+        title={viewingAllocation ? viewingAllocation.name : 'Asset allocation details'}
+        onClose={() => setViewingAllocation(null)}
+        sections={viewingAllocation ? [{
+          title: 'Asset allocation',
+          fields: [
+            { label: 'External asset ID', value: viewingAllocation.assetNumber || '—' },
+            { label: 'Name', value: viewingAllocation.name },
+            { label: 'Asset type', value: viewingAllocation.assetType || '—' },
+            { label: 'Status', value: <span className={`loan-status-pill ${statusPillClass(viewingAllocation.status)}`}>{statusLabel(viewingAllocation.status)}</span> },
+            { label: 'Serial number', value: viewingAllocation.serialNumber || '—' },
+            { label: 'Entry date', value: formatDate(viewingAllocation.entryDate) },
+            { label: 'Supplier name', value: viewingAllocation.supplierName || '—' },
+            { label: 'Supplier company', value: viewingAllocation.supplierCompany || '—' },
+            { label: 'Supplier address', value: viewingAllocation.supplierAddress || '—', wide: true },
+          ],
+        }] : []}
+      />
     </>
   );
 }

@@ -12,6 +12,7 @@ import { PopupSelect } from './PopupSelect';
 import { ColumnVisibilityMenu } from './ColumnVisibilityMenu';
 import type { Crumb } from './PageHeader';
 import { notify } from './notify';
+import { clickableRowProps } from './rowClick';
 import './ui.css';
 import '../accounts/loan-applications.css';
 
@@ -288,7 +289,7 @@ function ResourceWorkspaceInner({
             </thead>
             <tbody>
               {visibleRows.map((row, index) => (
-                <tr key={row.id}>
+                <tr key={row.id} {...clickableRowProps(() => setViewing(row))}>
                   <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                   {columns.map((column) => colVisible(column.key) && (
                     <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>

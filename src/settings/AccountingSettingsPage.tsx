@@ -4,6 +4,8 @@ import { isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { PageHeader } from '../ui/PageHeader';
 import { DialogShell } from '../ui/DialogShell';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
@@ -724,6 +726,7 @@ function GeneralSettingsTab({ settings, sequences, onSaved }: { settings: Accoun
   };
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [viewingSequence, setViewingSequence] = useState<NumberSequenceSummary | null>(null);
   const [form, setForm] = useState({
     name: settings?.name ?? '',
     address: settings?.address ?? '',
@@ -853,7 +856,7 @@ function GeneralSettingsTab({ settings, sequences, onSaved }: { settings: Accoun
               </thead>
               <tbody>
                 {sequences.map((seq) => (
-                  <tr key={seq.key}>
+                  <tr key={seq.key} {...clickableRowProps(() => setViewingSequence(seq))}>
                     <td>{seq.doctypeCode}</td>
                     <th scope="row">{seq.label}</th>
                     <td>{seq.prefix}</td>
@@ -866,6 +869,22 @@ function GeneralSettingsTab({ settings, sequences, onSaved }: { settings: Accoun
           </div>
         </section>
       )}
+
+      <RecordDetailModal
+        open={viewingSequence !== null}
+        title={viewingSequence ? `${viewingSequence.label} sequence` : 'Number sequence details'}
+        onClose={() => setViewingSequence(null)}
+        sections={viewingSequence ? [{
+          title: 'Sequence details',
+          fields: [
+            { label: 'Doctype code', value: viewingSequence.doctypeCode },
+            { label: 'Doctype', value: viewingSequence.label },
+            { label: 'Prefix', value: viewingSequence.prefix },
+            { label: 'Existing records', value: String(viewingSequence.existingCount) },
+            { label: 'Next number', value: viewingSequence.nextNumber },
+          ],
+        }] : []}
+      />
 
       <DialogShell title={settings ? 'Edit general accounting settings' : 'Configure general accounting settings'} open={editing} onClose={() => setEditing(false)} className="accounting-editor" footer={
         <>
@@ -954,6 +973,7 @@ function FinancialYearTab({
   const [search, setSearch] = useState('');
   const [showColumns, setShowColumns] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(FINANCIAL_YEAR_COLUMNS.map((column) => column.key)));
+  const [viewingYear, setViewingYear] = useState<FinancialYear | null>(null);
   const filtered = years.filter((year) => [
     year.label,
     year.prefix,
@@ -1005,7 +1025,7 @@ function FinancialYearTab({
                     },
                   ];
               return (
-                <tr key={year.id}>
+                <tr key={year.id} {...clickableRowProps(() => setViewingYear(year))}>
                   <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                   {visibleColumns.has('label') && <th scope="row">{year.label}</th>}
                   {visibleColumns.has('prefix') && <td>{year.prefix || 'N/A'}</td>}
@@ -1040,6 +1060,23 @@ function FinancialYearTab({
         </table>
       </div>
       {pagination}
+      <RecordDetailModal
+        open={viewingYear !== null}
+        title={viewingYear ? `Financial year ${viewingYear.label}` : 'Financial year details'}
+        onClose={() => setViewingYear(null)}
+        sections={viewingYear ? [{
+          title: 'Period details',
+          fields: [
+            { label: 'Label', value: viewingYear.label },
+            { label: 'Prefix', value: viewingYear.prefix || 'N/A' },
+            { label: 'Start date', value: viewingYear.fyStart },
+            { label: 'End date', value: viewingYear.fyEnd },
+            { label: 'Status', value: viewingYear.isActive ? 'Active' : 'Inactive' },
+            { label: 'Lock state', value: viewingYear.accountLocked ? 'Locked' : 'Open' },
+            { label: 'Close state', value: viewingYear.isClosed ? 'Closed' : 'Open' },
+          ],
+        }] : []}
+      />
     </div>
   );
 }
@@ -1048,6 +1085,7 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
   const [search, setSearch] = useState('');
   const [showColumns, setShowColumns] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(CATEGORY_COLUMNS.map((column) => column.key)));
+  const [viewingCategory, setViewingCategory] = useState<AccountingCategory | null>(null);
   const filtered = categories.filter((category) => [category.name, category.parentCategoryName ?? '', category.code ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Accounting categories', 'categories');
   if (filtered.length === 0) {
@@ -1067,7 +1105,7 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
           </thead>
           <tbody>
             {visibleRows.map((cat, index) => (
-              <tr key={cat.id}>
+              <tr key={cat.id} {...clickableRowProps(() => setViewingCategory(cat))}>
                 <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                 {visibleColumns.has('name') && <th scope="row">{cat.name}</th>}
                 {visibleColumns.has('parent') && <td>{cat.parentCategoryName || 'N/A'}</td>}
@@ -1079,6 +1117,19 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
         </table>
       </div>
       {pagination}
+      <RecordDetailModal
+        open={viewingCategory !== null}
+        title={viewingCategory ? viewingCategory.name : 'Category details'}
+        onClose={() => setViewingCategory(null)}
+        sections={viewingCategory ? [{
+          title: 'Category details',
+          fields: [
+            { label: 'Name', value: viewingCategory.name },
+            { label: 'Parent category', value: viewingCategory.parentCategoryName || 'N/A' },
+            { label: 'Code', value: viewingCategory.code || 'N/A' },
+          ],
+        }] : []}
+      />
     </div>
   );
 }
@@ -1087,6 +1138,7 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
   const [search, setSearch] = useState('');
   const [showColumns, setShowColumns] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(CASH_BANK_COLUMNS.map((column) => column.key)));
+  const [viewingAccount, setViewingAccount] = useState<CashBankAccount | null>(null);
   const filtered = accounts.filter((account) => [account.accountNumber, account.name, account.type, account.accountCode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Cash and bank accounts', 'accounts');
   if (filtered.length === 0) {
@@ -1106,7 +1158,7 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
           </thead>
           <tbody>
             {visibleRows.map((acct, index) => (
-              <tr key={acct.id}>
+              <tr key={acct.id} {...clickableRowProps(() => setViewingAccount(acct))}>
                 <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                 {visibleColumns.has('number') && <th scope="row">{acct.accountNumber}</th>}
                 {visibleColumns.has('name') && <td>{acct.name}</td>}
@@ -1131,6 +1183,34 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
         </table>
       </div>
       {pagination}
+      <RecordDetailModal
+        open={viewingAccount !== null}
+        title={viewingAccount ? viewingAccount.name : 'Cash / bank account'}
+        onClose={() => setViewingAccount(null)}
+        sections={viewingAccount ? [{
+          title: 'Account details',
+          fields: [
+            { label: 'Account number', value: viewingAccount.accountNumber },
+            { label: 'Account name', value: viewingAccount.name },
+            { label: 'Type', value: viewingAccount.type },
+            { label: 'General ledger code', value: viewingAccount.accountCode },
+          ],
+        }] : []}
+        actions={viewingAccount ? (
+          <ActionButton
+            type="button"
+            icon={<Save />}
+            className="button-primary"
+            onClick={() => {
+              const target = viewingAccount;
+              setViewingAccount(null);
+              onEdit(target);
+            }}
+          >
+            Edit account
+          </ActionButton>
+        ) : undefined}
+      />
     </div>
   );
 }
@@ -1139,6 +1219,7 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
   const [search, setSearch] = useState('');
   const [showColumns, setShowColumns] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(TAX_RATE_COLUMNS.map((column) => column.key)));
+  const [viewingRate, setViewingRate] = useState<TaxRate | null>(null);
   const filtered = taxRates.filter((rate) => [rate.name, rate.code, rate.description ?? '', rate.isActive ? 'active' : 'inactive', ...rate.components.flatMap((component) => [component.name, component.code, component.ledgerCode])].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Tax rates', 'tax rates');
   if (filtered.length === 0) {
@@ -1169,7 +1250,7 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
           </thead>
           <tbody>
             {visibleRows.map((tr, index) => (
-              <tr key={tr.id}>
+              <tr key={tr.id} {...clickableRowProps(() => setViewingRate(tr))}>
                 <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                 {visibleColumns.has('name') && <th scope="row">{tr.name}</th>}
                 {visibleColumns.has('code') && <td>{tr.code}</td>}
@@ -1211,6 +1292,44 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
         )
       ))}
       {pagination}
+      <RecordDetailModal
+        open={viewingRate !== null}
+        title={viewingRate ? viewingRate.name : 'Tax rate details'}
+        onClose={() => setViewingRate(null)}
+        sections={viewingRate ? [{
+          title: 'Tax rate summary',
+          fields: [
+            { label: 'Name', value: viewingRate.name },
+            { label: 'Code', value: viewingRate.code },
+            { label: 'Active', value: viewingRate.isActive ? 'Yes' : 'No' },
+            { label: 'Description', value: viewingRate.description || 'N/A', wide: true },
+          ],
+        }] : []}
+        extraContent={viewingRate && viewingRate.components.length > 0 ? (
+          <div className="record-detail-subtable-wrap">
+            <table className="record-detail-subtable">
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Code</th>
+                  <th className="is-num">Rate (%)</th>
+                  <th>Ledger code</th>
+                </tr>
+              </thead>
+              <tbody>
+                {viewingRate.components.map((comp) => (
+                  <tr key={comp.id}>
+                    <td>{comp.name}</td>
+                    <td>{comp.code}</td>
+                    <td className="is-num">{comp.rate}</td>
+                    <td>{comp.ledgerCode}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : undefined}
+      />
     </div>
   );
 }

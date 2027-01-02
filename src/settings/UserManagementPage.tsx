@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Camera, ChevronDown, Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronDown, Pencil, Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -13,6 +13,8 @@ import { SearchableSelect } from '../ui/SearchableSelect';
 import { SearchableMultiSelect } from '../ui/SearchableMultiSelect';
 import { UserAvatar } from '../ui/UserAvatar';
 import { ProfilePhotoModal } from '../ui/ProfilePhotoModal';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { useAuth } from '../session/AuthProvider';
 import { notify } from '../ui/notify';
 import './branches.css';
@@ -68,6 +70,7 @@ export default function UserManagementPage() {
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [viewingUser, setViewingUser] = useState<UserView | null>(null);
   const [editingAvatarUrl, setEditingAvatarUrl] = useState<string | null>(null);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -610,7 +613,7 @@ export default function UserManagementPage() {
               </thead>
               <tbody>
                 {visibleRows.map((u, index) => (
-                  <tr key={u.id}>
+                  <tr key={u.id} {...clickableRowProps(() => setViewingUser(u))}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     {visibleColumns.has('email') && <th scope="row">{u.email}</th>}
                     {visibleColumns.has('fullName') && <td><span className="loan-person-cell"><UserAvatar name={u.fullName || u.email} email={u.email} avatarUrl={u.avatarUrl} size={30} /><span>{u.fullName || 'N/A'}</span></span></td>}
@@ -642,6 +645,56 @@ export default function UserManagementPage() {
           </div>
         )}
       </section>
+
+      <RecordDetailModal
+        open={viewingUser !== null}
+        title="Staff user details"
+        onClose={() => setViewingUser(null)}
+        headerExtra={viewingUser ? (
+          <>
+            <UserAvatar
+              name={viewingUser.fullName || viewingUser.email}
+              email={viewingUser.email}
+              avatarUrl={viewingUser.avatarUrl}
+              size={56}
+            />
+            <div className="record-detail-header-meta">
+              <strong>{viewingUser.fullName || 'Unnamed user'}</strong>
+              <span>{viewingUser.email}</span>
+            </div>
+            {!viewingUser.isActive
+              ? <span className="loan-status-pill is-rejected">Inactive</span>
+              : !viewingUser.emailConfirmed
+                ? <span className="loan-status-pill is-pending">Pending</span>
+                : <span className="loan-status-pill is-active">Active</span>}
+          </>
+        ) : undefined}
+        sections={viewingUser ? [{
+          title: 'Account details',
+          fields: [
+            { label: 'Full name', value: viewingUser.fullName || 'N/A' },
+            { label: 'Email address', value: viewingUser.email },
+            { label: 'Phone number', value: viewingUser.phoneNumber || 'N/A' },
+            { label: 'Country code', value: viewingUser.countryCode || 'N/A' },
+            { label: 'Email confirmed', value: viewingUser.emailConfirmed ? 'Yes' : 'No' },
+            { label: 'Roles', value: viewingUser.roleNames.length ? viewingUser.roleNames.join(', ') : 'None assigned', wide: true },
+          ],
+        }] : []}
+        actions={viewingUser ? (
+          <ActionButton
+            type="button"
+            icon={<Pencil />}
+            className="button-primary"
+            onClick={() => {
+              const id = viewingUser.id;
+              setViewingUser(null);
+              void openEdit(id);
+            }}
+          >
+            Edit user
+          </ActionButton>
+        ) : undefined}
+      />
     </>
   );
 }

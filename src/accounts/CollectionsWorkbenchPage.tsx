@@ -23,6 +23,8 @@ import { DialogShell } from '../ui/DialogShell';
 import { PageHeader } from '../ui/PageHeader';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { formatMoney } from '../ui/format';
@@ -330,6 +332,8 @@ export default function CollectionsWorkbenchPage() {
   const [ruleActive, setRuleActive] = useState(true);
   const [ruleAutoEscalate, setRuleAutoEscalate] = useState(false);
   const [deleteRuleTarget, setDeleteRuleTarget] = useState<DunningRule | null>(null);
+  const [viewingPromise, setViewingPromise] = useState<PromiseListItem | null>(null);
+  const [viewingRule, setViewingRule] = useState<DunningRule | null>(null);
 
   const loadAbortRef = useRef<AbortController | null>(null);
 
@@ -771,7 +775,7 @@ export default function CollectionsWorkbenchPage() {
                 </thead>
                 <tbody>
                   {filteredCases.map((row) => (
-                    <tr key={row.id}>
+                    <tr key={row.id} {...clickableRowProps(() => { void openCaseDetail(row.id); })}>
                       <td>{row.caseNumber}</td>
                       <td>{row.accountNumber}</td>
                       <td>{row.memberName}</td>
@@ -866,7 +870,7 @@ export default function CollectionsWorkbenchPage() {
                 </thead>
                 <tbody>
                   {promises.map((row) => (
-                    <tr key={row.id}>
+                    <tr key={row.id} {...clickableRowProps(() => setViewingPromise(row))}>
                       <td>{row.caseNumber}</td>
                       <td>{row.accountNumber}</td>
                       <td>{row.memberName}</td>
@@ -951,7 +955,7 @@ export default function CollectionsWorkbenchPage() {
                 </thead>
                 <tbody>
                   {rules.map((rule) => (
-                    <tr key={rule.id}>
+                    <tr key={rule.id} {...clickableRowProps(() => setViewingRule(rule))}>
                       <td>{rule.name}</td>
                       <td>{rule.minDaysPastDue} – {rule.maxDaysPastDue ?? '∞'} DPD</td>
                       <td>{rule.channel}</td>
@@ -980,6 +984,54 @@ export default function CollectionsWorkbenchPage() {
           )}
         </div>
       )}
+
+      <RecordDetailModal
+        open={viewingPromise !== null}
+        title="Promise to pay details"
+        onClose={() => setViewingPromise(null)}
+        sections={viewingPromise ? [{
+          title: 'Promise summary',
+          fields: [
+            { label: 'Case number', value: viewingPromise.caseNumber },
+            { label: 'Loan account', value: viewingPromise.accountNumber },
+            { label: 'Member', value: viewingPromise.memberName },
+            { label: 'Promised amount', value: money(viewingPromise.promisedAmountMinorUnits) },
+            { label: 'Due date', value: viewingPromise.promisedDate },
+            { label: 'Paid so far', value: money(viewingPromise.actualPaidMinorUnits) },
+            { label: 'Status', value: viewingPromise.status },
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingRule !== null}
+        title={viewingRule ? viewingRule.name : 'Dunning rule details'}
+        onClose={() => setViewingRule(null)}
+        sections={viewingRule ? [{
+          title: 'Rule configuration',
+          fields: [
+            { label: 'Rule name', value: viewingRule.name },
+            { label: 'DPD window', value: `${viewingRule.minDaysPastDue} – ${viewingRule.maxDaysPastDue ?? '∞'} DPD` },
+            { label: 'Channel', value: viewingRule.channel },
+            { label: 'Frequency', value: `Every ${viewingRule.frequencyDays} days` },
+            { label: 'Auto escalate', value: viewingRule.autoEscalate ? 'Yes' : 'No' },
+            { label: 'Status', value: viewingRule.isActive ? 'Active' : 'Paused' },
+          ],
+        }] : []}
+        actions={viewingRule && canEdit ? (
+          <ActionButton
+            type="button"
+            icon={<Pencil />}
+            className="button-primary"
+            onClick={() => {
+              const target = viewingRule;
+              setViewingRule(null);
+              openRuleModal(target);
+            }}
+          >
+            Edit rule
+          </ActionButton>
+        ) : undefined}
+      />
 
       <DialogShell
         title="Open collection case"

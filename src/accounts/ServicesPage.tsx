@@ -6,6 +6,8 @@ import { ActionButton } from '../ui/ActionButton';
 import { DialogShell } from '../ui/DialogShell';
 import { PageHeader } from '../ui/PageHeader';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
@@ -89,6 +91,7 @@ export default function ServicesPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ServiceProviderRow | null>(null);
+  const [viewing, setViewing] = useState<ServiceProviderRow | null>(null);
   const [name, setName] = useState('');
   const [category, setCategory] = useState('MOBILE_MONEY');
   const [providerCode, setProviderCode] = useState('MPESA_TZ');
@@ -311,7 +314,7 @@ export default function ServicesPage() {
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.id}>
+                  <tr key={row.id} {...clickableRowProps(() => setViewing(row))}>
                     <td>
                       <strong>{row.name}</strong>
                       {row.isDefault && (
@@ -405,6 +408,61 @@ export default function ServicesPage() {
           </div>
         )}
       </div>
+
+      <RecordDetailModal
+        open={viewing !== null}
+        title={viewing ? viewing.name : 'Service provider details'}
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Integration details',
+          fields: [
+            { label: 'Service name', value: viewing.name },
+            { label: 'Provider code', value: viewing.providerCode },
+            { label: 'Category', value: viewing.category.replaceAll('_', ' ') },
+            { label: 'Mode', value: viewing.mode },
+            { label: 'Status', value: viewing.isEnabled ? 'Enabled' : 'Disabled' },
+            { label: 'Default provider', value: viewing.isDefault ? 'Yes' : 'No' },
+            { label: 'Base URL', value: viewing.baseUrl || 'Not configured', wide: true },
+            { label: 'Business short code', value: viewing.businessShortCode || '—' },
+            { label: 'Sender ID', value: viewing.senderId || '—' },
+            { label: 'Callback URL', value: viewing.callbackUrl || '—', wide: true },
+            { label: 'API key stored', value: viewing.hasApiKey ? 'Configured (encrypted)' : 'Not configured' },
+            { label: 'Webhook secret stored', value: viewing.hasWebhookSecret ? 'Configured (encrypted)' : 'Not configured' },
+            { label: 'Last health check', value: viewing.lastTestStatus || 'Not tested' },
+            { label: 'Last checked at', value: viewing.lastTestedAt ? new Date(viewing.lastTestedAt).toLocaleString() : '—' },
+            { label: 'Last check message', value: viewing.lastTestMessage || '—', wide: true },
+          ],
+        }] : []}
+        actions={viewing && canEdit ? (
+          <>
+            <ActionButton
+              type="button"
+              icon={<Activity />}
+              className="button-secondary"
+              disabled={testingId === viewing.id}
+              onClick={() => {
+                const target = viewing;
+                setViewing(null);
+                void handleTest(target);
+              }}
+            >
+              Test connection
+            </ActionButton>
+            <ActionButton
+              type="button"
+              icon={<Pencil />}
+              className="button-primary"
+              onClick={() => {
+                const target = viewing;
+                setViewing(null);
+                openModal(target);
+              }}
+            >
+              Edit service
+            </ActionButton>
+          </>
+        ) : undefined}
+      />
 
       <DialogShell
         title={editing ? `Edit ${editing.name}` : 'Add service provider'}
