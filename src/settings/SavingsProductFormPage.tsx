@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Save, Trash2, X } from 'lucide-react';
+import { ArrowLeft, PiggyBank, Plus, Save, Trash2, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { ActionButton } from '../ui/ActionButton';
-import { DialogShell } from '../ui/DialogShell';
 import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -256,94 +255,126 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
   if (loadError) return <ErrorState message={loadError} />;
 
   return (
-    <DialogShell
-      title={editing ? 'Edit savings product' : 'Create savings product'}
-      open
-      onClose={() => navigate('/settings/products')}
-      className="product-wizard product-aligned-wizard"
-      footer={
-        <>
+    <section className="pw-page" aria-labelledby="savings-product-title" aria-busy={saving}>
+      <header className="pw-header-card">
+        <h1 id="savings-product-title" className="pw-header-title">
+          <PiggyBank size={22} className="pw-header-icon" aria-hidden="true" />
+          <span>{editing ? 'Edit Savings Product' : 'Create Savings Product'}</span>
+        </h1>
+        <button type="button" className="pw-back-btn" disabled={saving} onClick={() => navigate('/settings/products')}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Cancel</span>
+        </button>
+      </header>
+
+      <form id="savings-product-form" onSubmit={handleSubmit}>
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Details</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <label className="pw-field"><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(event) => setName(event.target.value)} required /></label>
+              <ProductSelectField label="Type *" value={type} options={SAVINGS_TYPES} onChange={setType} />
+              <label className="pw-field pw-field-full"><span>Description</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+            </div>
+          </div>
+        </section>
+
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Terms</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <label className="pw-field"><span>Minimum Balance</span><input type="number" value={minimumBalance} onChange={(event) => setMinimumBalance(event.target.value)} /></label>
+              <label className="pw-field"><span>Minimum Transaction Amount</span><input type="number" value={minimumTransactionAmount} onChange={(event) => setMinimumTransactionAmount(event.target.value)} /></label>
+              <label className="pw-field"><span>Maximum Transaction Amount</span><input type="number" value={maximumTransactionAmount} onChange={(event) => setMaximumTransactionAmount(event.target.value)} /></label>
+              <div className="product-form-field">
+                <PopupSelect label="Permission" ariaLabel="Permission" value={permission} options={textOptions(PERMISSION_OPTIONS, 'Select a permission')} onChange={setPermission} floatingMenu />
+              </div>
+              <div className="pw-checkbox-grid">
+                <label className="pw-checkbox-item"><input type="checkbox" checked={allowedAsGuarantor} onChange={(event) => setAllowedAsGuarantor(event.target.checked)} /> Allowed As Guarantor</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={allowedAsCollateral} onChange={(event) => setAllowedAsCollateral(event.target.checked)} /> Allowed As Collateral</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={primaryAccount} onChange={(event) => setPrimaryAccount(event.target.checked)} /> Primary Account</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={allowedMultipleAccounts} onChange={(event) => setAllowedMultipleAccounts(event.target.checked)} /> Allowed Multiple Accounts</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={allowInterestPayout} onChange={(event) => setAllowInterestPayout(event.target.checked)} /> Allow Interest Payout</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="pw-section-card">
+          <header className="pw-section-card-header">
+            <h2 className="pw-section-card-title">Saving Product Charges</h2>
+            <button type="button" className="pw-inline-btn" onClick={addCharge}>
+              <Plus size={14} aria-hidden="true" /> Add charge
+            </button>
+          </header>
+          <div className="pw-section-card-body">
+            <label className="pw-checkbox-field"><input type="checkbox" checked={addChargesOnTransfer} onChange={(event) => setAddChargesOnTransfer(event.target.checked)} /> <span>Add Charges On Transfer</span></label>
+            {charges.length === 0 ? (
+              <p className="pw-muted-note">No product charges added yet.</p>
+            ) : (
+              charges.map((charge, index) => {
+                const chargeNameOptions = textOptions(CHARGE_NAMES[charge.transactionType] ?? [], 'Select a charge name');
+                if (charge.chargeName && !chargeNameOptions.some((option) => option.value === charge.chargeName)) {
+                  chargeNameOptions.push({ value: charge.chargeName, label: charge.chargeName });
+                }
+                const valueLabel = charge.chargeFeeType === 'Percentage' ? 'Value (%)' : 'Value';
+                return (
+                  <div className="pw-charge-card" key={charge.key}>
+                    <div className="product-form-field">
+                      <PopupSelect label="Transaction Type" ariaLabel={`Transaction type ${index + 1}`} value={charge.transactionType} options={textOptions(TRANSACTION_TYPES, 'Select a transaction type')} onChange={(value) => updateCharge(index, { transactionType: value })} floatingMenu />
+                    </div>
+                    <div className="product-form-field">
+                      <PopupSelect label="Charge Name" ariaLabel={`Charge name ${index + 1}`} value={charge.chargeName} options={chargeNameOptions} onChange={(value) => updateCharge(index, { chargeName: value })} floatingMenu />
+                    </div>
+                    <div className="product-form-field">
+                      <PopupSelect label="Occurance" ariaLabel={`Occurance ${index + 1}`} value={charge.occurance} options={[{ value: '', label: 'Select an occurance' }, ...OCCURANCE_OPTIONS]} onChange={(value) => updateCharge(index, { occurance: value })} floatingMenu />
+                    </div>
+                    <div className="product-form-field">
+                      <PopupSelect label="Charge Fee Type" ariaLabel={`Charge fee type ${index + 1}`} value={charge.chargeFeeType} options={textOptions(FEE_TYPE_OPTIONS, 'Select a fee type')} onChange={(value) => updateCharge(index, { chargeFeeType: value })} floatingMenu />
+                    </div>
+                    <div className="product-form-field">
+                      <PopupSelect label="Component Type" ariaLabel={`Component type ${index + 1}`} value={charge.componentType} options={textOptions(COMPONENT_TYPE_OPTIONS, 'Select a component type')} onChange={(value) => updateCharge(index, { componentType: value })} floatingMenu />
+                    </div>
+                    <label className="pw-field">
+                      <span>{valueLabel}</span>
+                      <input aria-label={`${valueLabel} ${index + 1}`} value={charge.value} onChange={(event) => updateCharge(index, { value: event.target.value })} />
+                    </label>
+                    <div className="pw-charge-card-actions" style={{ gridColumn: '1 / -1' }}>
+                      <button type="button" className="pw-icon-btn" aria-label={`Remove charge ${index + 1}`} title={`Remove charge ${index + 1}`} onClick={() => removeCharge(charge.key)}>
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+            {ledgersError && <p className="pw-alert" role="alert">{ledgersError}</p>}
+          </div>
+        </section>
+
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Accounting</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <div className="product-form-field">
+                <PopupSelect label="Account Name *" ariaLabel="Account name" value={accountName} options={accountNameOptions} onChange={selectAccountName} disabled={ledgersLoading} floatingMenu />
+              </div>
+              <label className="pw-field"><span className="required-label-text">General Ledger Code <span className="required-marker" aria-hidden="true">*</span></span><input value={generalLedgerCode} onChange={(event) => setGeneralLedgerCode(event.target.value)} required /></label>
+              <div className="product-form-field">
+                <PopupSelect label="Interest Payout Account Name" ariaLabel="Interest Payout Account Name" value={interestPayoutAccountName} options={interestPayoutOptions} onChange={selectInterestPayoutAccountName} disabled={ledgersLoading} floatingMenu />
+              </div>
+              <label className="pw-field"><span>Interest Payout General Ledger Code</span><input value={interestPayoutGeneralLedgerCode} onChange={(event) => setInterestPayoutGeneralLedgerCode(event.target.value)} /></label>
+            </div>
+          </div>
+        </section>
+
+        <footer className="pw-footer-card">
           <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton>
-          <ActionButton type="submit" form="savings-product-form" icon={<Save />} className="button-primary" disabled={!canSave}>
+          <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={!canSave}>
             {saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}
           </ActionButton>
-        </>
-      }
-    >
-      <form id="savings-product-form" className="product-form" onSubmit={handleSubmit}>
-        <fieldset>
-          <legend>Details</legend>
-          <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(event) => setName(event.target.value)} required /></label>
-          <ProductSelectField label="Type *" value={type} options={SAVINGS_TYPES} onChange={setType} />
-          <label><span>Description</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-        </fieldset>
-        <fieldset>
-          <legend>Terms</legend>
-          <label><span>Minimum Balance</span><input type="number" value={minimumBalance} onChange={(event) => setMinimumBalance(event.target.value)} /></label>
-          <label><span>Minimum Transaction Amount</span><input type="number" value={minimumTransactionAmount} onChange={(event) => setMinimumTransactionAmount(event.target.value)} /></label>
-          <label><span>Maximum Transaction Amount</span><input type="number" value={maximumTransactionAmount} onChange={(event) => setMaximumTransactionAmount(event.target.value)} /></label>
-          <div className="product-form-field">
-            <PopupSelect label="Permission" ariaLabel="Permission" value={permission} options={textOptions(PERMISSION_OPTIONS, 'Select a permission')} onChange={setPermission} floatingMenu />
-          </div>
-          <label><input type="checkbox" checked={allowedAsGuarantor} onChange={(event) => setAllowedAsGuarantor(event.target.checked)} /> Allowed As Guarantor</label>
-          <label><input type="checkbox" checked={allowedAsCollateral} onChange={(event) => setAllowedAsCollateral(event.target.checked)} /> Allowed As Collateral</label>
-          <label><input type="checkbox" checked={primaryAccount} onChange={(event) => setPrimaryAccount(event.target.checked)} /> Primary Account</label>
-          <label><input type="checkbox" checked={allowedMultipleAccounts} onChange={(event) => setAllowedMultipleAccounts(event.target.checked)} /> Allowed Multiple Accounts</label>
-          <label><input type="checkbox" checked={allowInterestPayout} onChange={(event) => setAllowInterestPayout(event.target.checked)} /> Allow Interest Payout</label>
-        </fieldset>
-        <fieldset className="product-form-section-wide">
-          <legend>Saving Product Charges</legend>
-          <label><input type="checkbox" checked={addChargesOnTransfer} onChange={(event) => setAddChargesOnTransfer(event.target.checked)} /> Add Charges On Transfer</label>
-          <div className="product-charge-list">
-            {charges.map((charge, index) => {
-              const chargeNameOptions = textOptions(CHARGE_NAMES[charge.transactionType] ?? [], 'Select a charge name');
-              if (charge.chargeName && !chargeNameOptions.some((option) => option.value === charge.chargeName)) {
-                chargeNameOptions.push({ value: charge.chargeName, label: charge.chargeName });
-              }
-              const valueLabel = charge.chargeFeeType === 'Percentage' ? 'Value (%)' : 'Value';
-              return (
-                <div className="product-charge-row" key={charge.key}>
-                  <div className="product-form-field">
-                    <PopupSelect label="Transaction type" ariaLabel={`Transaction type ${index + 1}`} value={charge.transactionType} options={textOptions(TRANSACTION_TYPES, 'Select a transaction type')} onChange={(value) => updateCharge(index, { transactionType: value })} floatingMenu />
-                  </div>
-                  <div className="product-form-field">
-                    <PopupSelect label="Charge name" ariaLabel={`Charge name ${index + 1}`} value={charge.chargeName} options={chargeNameOptions} onChange={(value) => updateCharge(index, { chargeName: value })} floatingMenu />
-                  </div>
-                  <div className="product-form-field">
-                    <PopupSelect label="Occurance" ariaLabel={`Occurance ${index + 1}`} value={charge.occurance} options={[{ value: '', label: 'Select an occurance' }, ...OCCURANCE_OPTIONS]} onChange={(value) => updateCharge(index, { occurance: value })} floatingMenu />
-                  </div>
-                  <div className="product-form-field">
-                    <PopupSelect label="Charge fee type" ariaLabel={`Charge fee type ${index + 1}`} value={charge.chargeFeeType} options={textOptions(FEE_TYPE_OPTIONS, 'Select a fee type')} onChange={(value) => updateCharge(index, { chargeFeeType: value })} floatingMenu />
-                  </div>
-                  <div className="product-form-field">
-                    <PopupSelect label="Component type" ariaLabel={`Component type ${index + 1}`} value={charge.componentType} options={textOptions(COMPONENT_TYPE_OPTIONS, 'Select a component type')} onChange={(value) => updateCharge(index, { componentType: value })} floatingMenu />
-                  </div>
-                  <label className="product-form-field">
-                    <span>{valueLabel}</span>
-                    <input aria-label={`${valueLabel} ${index + 1}`} value={charge.value} onChange={(event) => updateCharge(index, { value: event.target.value })} />
-                  </label>
-                  <div className="product-charge-remove">
-                    <ActionButton type="button" icon={<Trash2 />} className="button-secondary" aria-label={`Remove charge ${index + 1}`} title={`Remove charge ${index + 1}`} onClick={() => removeCharge(charge.key)} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <ActionButton type="button" icon={<Plus />} className="button-secondary product-charge-add" onClick={addCharge}>Add charge</ActionButton>
-          {ledgersError && <p className="form-error" role="alert">{ledgersError}</p>}
-        </fieldset>
-        <fieldset>
-          <legend>Accounting</legend>
-          <div className="product-form-field">
-            <PopupSelect label="Account name *" ariaLabel="Account name" value={accountName} options={accountNameOptions} onChange={selectAccountName} disabled={ledgersLoading} floatingMenu />
-          </div>
-          <label><span className="required-label-text">General ledger code <span className="required-marker" aria-hidden="true">*</span></span><input value={generalLedgerCode} onChange={(event) => setGeneralLedgerCode(event.target.value)} required /></label>
-          <div className="product-form-field">
-            <PopupSelect label="Interest Payout Account Name" ariaLabel="Interest Payout Account Name" value={interestPayoutAccountName} options={interestPayoutOptions} onChange={selectInterestPayoutAccountName} disabled={ledgersLoading} floatingMenu />
-          </div>
-          <label><span>Interest Payout General Ledger Code</span><input value={interestPayoutGeneralLedgerCode} onChange={(event) => setInterestPayoutGeneralLedgerCode(event.target.value)} /></label>
-        </fieldset>
+        </footer>
       </form>
-    </DialogShell>
+    </section>
   );
 }

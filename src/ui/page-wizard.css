@@ -229,7 +229,7 @@ html body #root .shell-main .pw-section > button.pw-section-trigger:focus-visibl
   align-items: start;
 }
 
-html body #root .shell-main :is(.pw-grid-2, .pw-grid-3) > :is(label:not(.pw-checkbox-field), .pw-field, .ui-form-select-row, .loan-application-field) {
+html body #root .shell-main :is(.pw-grid-2, .pw-grid-3) > :is(label:not(.pw-checkbox-field):not(.pw-checkbox-item), .pw-field, .ui-form-select-row, .loan-application-field, .product-form-field, .user-field, .user-teller-field, .policy-field, .branch-field) {
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
@@ -242,11 +242,13 @@ html body #root .shell-main :is(.pw-grid-2, .pw-grid-3) > :is(label:not(.pw-chec
   box-shadow: none !important;
 }
 
-html body #root .shell-main :is(.pw-grid-2, .pw-grid-3) > :is(label:not(.pw-checkbox-field), .pw-field, .ui-form-select-row, .loan-application-field) > :is(
+html body #root .shell-main :is(.pw-grid-2, .pw-grid-3) > :is(label:not(.pw-checkbox-field):not(.pw-checkbox-item), .pw-field, .ui-form-select-row, .loan-application-field, .product-form-field, .user-field, .user-teller-field, .policy-field, .branch-field) > :is(
   span:first-child:not(.ui-date-picker):not(.ui-popup-select),
+  label:first-child,
   .ui-form-select-label,
   .client-preview-field-label
-) {
+),
+html body #root .shell-main .pw-page .ui-popup-select > .ui-popup-select-label {
   display: block !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -256,6 +258,15 @@ html body #root .shell-main :is(.pw-grid-2, .pw-grid-3) > :is(label:not(.pw-chec
   font-size: 13px !important;
   font-weight: 600 !important;
   line-height: 1.35 !important;
+}
+
+html body #root .shell-main .pw-page .ui-popup-select {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  width: 100% !important;
+  min-width: 0 !important;
 }
 
 html body #root .shell-main :is(.pw-grid-2, .pw-grid-3) :is(
@@ -687,9 +698,344 @@ html body #root .shell-main .pw-footer button.button-primary:disabled {
   cursor: not-allowed !important;
 }
 
-html body #root .shell-main .pw-footer button svg {
+html body #root .shell-main .pw-footer button svg,
+html body #root .shell-main .pw-footer-card button svg,
+html body #root .shell-main .pw-footer-card a svg {
   color: currentColor !important;
   stroke: currentColor !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Phase D — Standalone Section Cards, Checkbox Grids & Charge Cards   */
+/* ------------------------------------------------------------------ */
+
+.pw-page > form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+
+.pw-section-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+}
+
+.pw-section-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+}
+
+.pw-section-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #087bb5;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pw-section-card-subtitle {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.pw-section-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px 22px;
+  min-width: 0;
+}
+
+.pw-checkbox-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 18px;
+  padding-top: 4px;
+}
+
+html body #root .shell-main .pw-page label.pw-checkbox-item {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #1e293b !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+  cursor: pointer !important;
+}
+
+html body #root .shell-main .pw-page label.pw-checkbox-item input[type='checkbox'] {
+  flex: 0 0 auto !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  margin: 0 !important;
+  accent-color: #087bb5 !important;
+  cursor: pointer !important;
+}
+
+.pw-charge-card {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 16px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  align-items: end;
+}
+
+.pw-charge-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.pw-perm-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pw-perm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.pw-perm-card-title {
+  margin: 0 0 2px;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pw-field-error {
+  margin: 2px 0 0;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pw-footer-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html body #root .shell-main .pw-page .pw-section-card-header button.pw-inline-btn,
+html body #root .shell-main .pw-page .pw-section-card-body button.pw-inline-btn,
+html body #root .shell-main .pw-page .pw-charge-card button.pw-inline-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}
+
+html body #root .shell-main .pw-page .pw-section-card-header button.pw-inline-btn:hover:not(:disabled),
+html body #root .shell-main .pw-page .pw-section-card-body button.pw-inline-btn:hover:not(:disabled),
+html body #root .shell-main .pw-page .pw-charge-card button.pw-inline-btn:hover:not(:disabled) {
+  border-color: #087bb5 !important;
+  background: #eff6ff !important;
+  color: #006da3 !important;
+}
+
+html body #root .shell-main .pw-page .pw-section-card-header button.pw-inline-btn:disabled,
+html body #root .shell-main .pw-page .pw-section-card-body button.pw-inline-btn:disabled {
+  border-color: #e2e8f0 !important;
+  background: #f8fafc !important;
+  color: #94a3b8 !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
+html body #root .shell-main .pw-page .pw-section-card button.pw-inline-btn svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+html body #root .shell-main .pw-page button.pw-icon-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  color: #64748b !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+
+html body #root .shell-main .pw-page button.pw-icon-btn:hover:not(:disabled) {
+  border-color: #fecaca !important;
+  background: #fef2f2 !important;
+  color: #dc2626 !important;
+}
+
+html body #root .shell-main .pw-page button.pw-icon-btn svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+html body #root .shell-main .pw-footer-card button.button-secondary,
+html body #root .shell-main .pw-footer-card a.button-secondary {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 20px !important;
+  border: 1px solid #087bb5 !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  color: #087bb5 !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}
+
+html body #root .shell-main .pw-footer-card button.button-secondary:hover:not(:disabled),
+html body #root .shell-main .pw-footer-card a.button-secondary:hover {
+  background: #eff6ff !important;
+  border-color: #006da3 !important;
+  color: #006da3 !important;
+}
+
+html body #root .shell-main .pw-footer-card button.button-primary {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 22px !important;
+  border: 1px solid #087bb5 !important;
+  border-radius: 8px !important;
+  background: #087bb5 !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease !important;
+}
+
+html body #root .shell-main .pw-footer-card button.button-primary:hover:not(:disabled) {
+  background: #006da3 !important;
+  border-color: #006da3 !important;
+}
+
+html body #root .shell-main .pw-footer-card button.button-primary:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+
+/* Clean table inputs inside Branch Opening Hours / Special Dates / Policy Fee tables */
+.pw-subtable input[type='checkbox'] {
+  width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  accent-color: #087bb5 !important;
+  cursor: pointer !important;
+}
+
+.pw-subtable input:not([type='checkbox']):not([type='radio']) {
+  width: 100%;
+  min-width: 110px;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 8px !important;
+  font-size: 13px !important;
+}
+
+@media (max-width: 1024px) {
+  .pw-charge-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .pw-perm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .pw-section-card-header {
+    padding: 12px 14px;
+  }
+
+  .pw-section-card-body {
+    padding: 14px 14px 16px;
+  }
+
+  .pw-charge-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+
+  .pw-footer-card {
+    padding: 12px 14px;
+    justify-content: stretch;
+  }
+
+  html body #root .shell-main .pw-footer-card :is(button, a) {
+    flex: 1 1 100% !important;
+  }
 }
 
 @media (max-width: 1024px) {
