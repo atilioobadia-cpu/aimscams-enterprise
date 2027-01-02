@@ -44,14 +44,19 @@ public sealed class UserInvitation
         return (invitation, token);
     }
 
-    public bool TryConsume(string? token, DateTimeOffset now)
+    public bool MatchesUnconsumed(string? token, DateTimeOffset now)
     {
         if (ConsumedAt is not null || now >= ExpiresAt || string.IsNullOrWhiteSpace(token))
         {
             return false;
         }
 
-        if (!CryptographicOperations.FixedTimeEquals(TokenHash, SHA256.HashData(Encoding.UTF8.GetBytes(token))))
+        return CryptographicOperations.FixedTimeEquals(TokenHash, SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    }
+
+    public bool TryConsume(string? token, DateTimeOffset now)
+    {
+        if (!MatchesUnconsumed(token, now))
         {
             return false;
         }

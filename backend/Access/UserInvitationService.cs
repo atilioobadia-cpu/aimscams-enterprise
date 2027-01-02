@@ -10,6 +10,7 @@ using IEmailSender = Aimscams.Enterprise.Api.Messaging.IEmailSender;
 namespace Aimscams.Enterprise.Api.Access;
 
 public sealed record InviteUserResult(Guid UserId, Guid InvitationId);
+public sealed record AcceptInvitationResult(bool Succeeded, string? Error);
 public sealed class InvitationEmailDeliveryException(string message, Exception innerException) : Exception(message, innerException);
 
 public sealed class UserInvitationService(
@@ -240,38 +241,65 @@ public sealed class UserInvitationService(
 
     public async Task<bool> AcceptAsync(string token, string newPassword, CancellationToken cancellationToken)
     {
+        return (await AcceptWithResultAsync(token, newPassword, cancellationToken)).Succeeded;
+    }
+
+    public async Task<AcceptInvitationResult> AcceptWithResultAsync(string token, string newPassword, CancellationToken cancellationToken)
+    {
         var now = clock.GetUtcNow();
         var invitationId = UserInvitation.ReadInvitationId(token);
         if (invitationId is null)
         {
-            return false;
+            return new AcceptInvitationResult(false, "Invalid or expired invitation.");
         }
 
         var invitation = await db.UserInvitations.FindAsync([invitationId.Value], cancellationToken);
-        if (invitation is null || !invitation.TryConsume(token, now))
+        if (invitation is null || !invitation.MatchesUnconsumed(token, now))
         {
-            return false;
+            return new AcceptInvitationResult(false, "Invalid or expired invitation.");
         }
 
         var user = await users.FindByIdAsync(invitation.UserId.ToString());
         if (user is null || user.IsDisabled)
         {
-            await db.SaveChangesAsync(cancellationToken);
-            return false;
+            return new AcceptInvitationResult(false, "Invalid or expired invitation.");
+        }
+
+        // Validate password requirements BEFORE consuming the invitation token so a weak
+        // password never burns a valid single-use setup link.
+        var validationErrors = new List<string>();
+        foreach (var validator in users.PasswordValidators)
+        {
+            var check = await validator.ValidateAsync(users, user, newPassword);
+            if (!check.Succeeded)
+            {
+                validationErrors.AddRange(check.Errors.Select(e => e.Description));
+            }
+        }
+        if (validationErrors.Count > 0)
+        {
+            return new AcceptInvitationResult(false, string.Join(" ", validationErrors.Distinct()));
         }
 
         var identityToken = await users.GeneratePasswordResetTokenAsync(user);
         var result = await users.ResetPasswordAsync(user, identityToken, newPassword);
         if (!result.Succeeded)
         {
-            await db.SaveChangesAsync(cancellationToken);
-            return false;
+            var message = string.Join(" ", result.Errors.Select(e => e.Description).Distinct());
+            return new AcceptInvitationResult(
+                false,
+                string.IsNullOrWhiteSpace(message) ? "Could not set password. Please try again." : message);
+        }
+
+        if (!invitation.TryConsume(token, now))
+        {
+            return new AcceptInvitationResult(false, "Invalid or expired invitation.");
         }
 
         user.EmailConfirmed = true;
         await users.UpdateAsync(user);
         await db.SaveChangesAsync(cancellationToken);
 
-        return true;
+        return new AcceptInvitationResult(true, null);
     }
 }

@@ -559,6 +559,7 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
                 {showNewPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
               </button>
             </div>
+            <p className="access-help">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
           </div>
           <div className="access-field">
             <label className="access-label" htmlFor="invitationConfirmPassword">Confirm password</label>
@@ -798,6 +799,7 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
                 {showNewPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
               </button>
             </div>
+            <p className="access-help">Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
           </div>
           <div className="access-field">
             <label className="access-label" htmlFor="confirmPassword">Confirm password</label>

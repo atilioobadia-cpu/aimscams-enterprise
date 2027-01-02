@@ -2931,8 +2931,10 @@ app.MapPost("/api/settings/users/accept-invitation", async ([FromBody] AcceptInv
     {
         return Results.BadRequest(new { error = "Token and password are required." });
     }
-    var accepted = await service.AcceptAsync(request.Token, request.Password, cancellationToken);
-    return accepted ? Results.Ok() : Results.BadRequest(new { error = "Invalid or expired invitation." });
+    var outcome = await service.AcceptWithResultAsync(request.Token, request.Password, cancellationToken);
+    return outcome.Succeeded
+        ? Results.Ok()
+        : Results.BadRequest(new { error = outcome.Error ?? "Invalid or expired invitation." });
 }).AllowAnonymous().RequireRateLimiting("auth");
 
 app.MapGet("/api/settings/users/{id:guid}", async (HttpContext context, Guid id, [FromServices] UserManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
