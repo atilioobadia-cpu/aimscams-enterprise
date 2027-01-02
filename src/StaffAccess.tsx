@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
 import './staff-access.css';
 import { clearCsrfToken, csrfHeaders } from './api/csrf';
 import { useRouter } from './routing/router';
@@ -8,6 +8,49 @@ import { useAuth } from './session/AuthProvider';
 const API_BASE = '';
 
 type Step = 'login' | 'otp' | 'forgot' | 'reset-verify' | 'reset-password' | 'invite';
+
+type SsoConfig = {
+  enabled: boolean;
+  providerLabel: string;
+  allowedDomains: string[];
+  allowLocalPasswordFallback: boolean;
+  requireLocalOtp: boolean;
+};
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const SSO_ERROR_MESSAGES: Record<string, string> = {
+  sso_cancelled: 'Single Sign-On was cancelled.',
+  sso_disabled: 'Single Sign-On is not enabled.',
+  sso_account_not_authorized: 'Your work account is not authorized to access this system. Contact an administrator.',
+  sso_domain_not_allowed: 'Sign in with an approved organisation email address.',
+  sso_email_unverified: 'Your identity provider has not verified your email address.',
+  sso_email_missing: 'Your identity provider did not share an email address.',
+  sso_mfa_required: 'Multi-factor authentication is required by your identity provider to sign in.',
+  sso_account_locked: 'Account is temporarily locked. Try again later or contact support.',
+  sso_state_invalid: 'Your sign-in session expired or could not be verified. Please try again.',
+  sso_token_invalid: 'Unable to verify your identity provider sign-in response. Please try again.',
+  sso_otp_unavailable: 'Verification code could not be sent. Please try again or contact support.',
+  sso_provider_error: 'Your identity provider could not complete sign-in.',
+  sso_unavailable: 'Single Sign-On is temporarily unavailable. Use email and password if enabled.',
+};
+
+function resolveSafeReturnUrl(candidate: string | null): string {
+  const value = candidate?.trim() ?? '';
+  if (
+    !value ||
+    value.length > 512 ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    value.includes('://') ||
+    value === '/access' ||
+    value.startsWith('/access?')
+  ) {
+    return '/dashboard';
+  }
+  return value;
+}
 
 export default function StaffAccess({ initialStep = 'login' }: { initialStep?: Step }) {
   const { refresh } = useAuth();
@@ -35,9 +78,105 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [ssoConfig, setSsoConfig] = useState<SsoConfig | null>(null);
+  const [pendingReturnUrl, setPendingReturnUrl] = useState('/dashboard');
+  const ssoHandledRef = useRef(false);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const verifyOtpRef = useRef<(() => Promise<void>) | null>(null);
   const verifyResetRef = useRef<(() => Promise<void>) | null>(null);
+
+  useEffect(() => {
+    if (initialStep !== 'login') return;
+    let active = true;
+    fetch(`${API_BASE}/api/auth/sso/config`, {
+      method: 'GET',
+      credentials: 'include',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || typeof data !== 'object') return;
+        const body = data as Record<string, unknown>;
+        if (body.enabled !== true) {
+          setSsoConfig(null);
+          return;
+        }
+        setSsoConfig({
+          enabled: true,
+          providerLabel:
+            typeof body.providerLabel === 'string' && body.providerLabel.trim()
+              ? body.providerLabel.trim()
+              : 'Single Sign-On',
+          allowedDomains: Array.isArray(body.allowedDomains)
+            ? body.allowedDomains.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            : [],
+          allowLocalPasswordFallback: body.allowLocalPasswordFallback !== false,
+          requireLocalOtp: body.requireLocalOtp === true,
+        });
+      })
+      .catch(() => {
+        if (active) setSsoConfig(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialStep]);
+
+  useEffect(() => {
+    if (initialStep !== 'login' || ssoHandledRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const ssoState = params.get('sso');
+    const ssoChallenge = params.get('ssoChallenge');
+    const ssoError = params.get('ssoError');
+    const rawReturnUrl = params.get('returnUrl');
+    if (!ssoState && !ssoChallenge && !ssoError) return;
+
+    ssoHandledRef.current = true;
+    const safeReturnUrl = resolveSafeReturnUrl(rawReturnUrl);
+    setPendingReturnUrl(safeReturnUrl);
+
+    params.delete('sso');
+    params.delete('ssoChallenge');
+    params.delete('ssoError');
+    params.delete('returnUrl');
+    const cleanedSearch = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${cleanedSearch ? `?${cleanedSearch}` : ''}${window.location.hash}`,
+    );
+
+    if (ssoError) {
+      setError(SSO_ERROR_MESSAGES[ssoError] ?? 'Single Sign-On could not be completed. Please try again.');
+      return;
+    }
+
+    if (ssoChallenge && UUID_PATTERN.test(ssoChallenge)) {
+      setChallengeId(ssoChallenge);
+      setCode('');
+      setOtpSeconds(180);
+      setInfo('Enter the 6-digit verification code sent to your work email to finish signing in.');
+      setStep('otp');
+      return;
+    }
+
+    if (ssoState === 'complete') {
+      setLoading(true);
+      setLoadingMessage('Completing Single Sign-On…');
+      clearCsrfToken();
+      void refresh()
+        .then((nextStatus) => {
+          if (nextStatus === 'authenticated') {
+            navigate(safeReturnUrl, { replace: true });
+          } else {
+            setError('Your sign-in session could not be established. Please try again.');
+          }
+        })
+        .finally(() => {
+          setLoading(false);
+          setLoadingMessage('');
+        });
+    }
+  }, [initialStep, navigate, refresh]);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -152,7 +291,7 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
       }
       clearCsrfToken();
       await refresh();
-      navigate('/dashboard', { replace: true });
+      navigate(pendingReturnUrl, { replace: true });
     } catch {
       setError('Unable to connect to the server.');
       setOtpError(true);
@@ -162,7 +301,7 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
       setLoading(false);
       setLoadingMessage('');
     }
-  }, [challengeId, code, loading, navigate, refresh]);
+  }, [challengeId, code, loading, navigate, pendingReturnUrl, refresh]);
   verifyOtpRef.current = () => handleVerifyOtp();
 
   async function handleResend() {
@@ -687,52 +826,98 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
       );
     }
     const loginLocked = countdown > 0;
+    const showSso = Boolean(ssoConfig?.enabled);
+    const showLocalForm = !showSso || ssoConfig?.allowLocalPasswordFallback !== false;
+    const ssoStartHref = pendingReturnUrl && pendingReturnUrl !== '/dashboard'
+      ? `/api/auth/sso/start?returnUrl=${encodeURIComponent(pendingReturnUrl)}`
+      : '/api/auth/sso/start';
     return (
-      <form onSubmit={handleLogin}>
-        <div className="access-field">
-          <label className="access-label" htmlFor="username">Email</label>
-          <div className="access-input-wrap">
-            <Mail className="access-input-icon" size={16} aria-hidden="true" />
-            <input id="username" name="username" type="email" placeholder="name@example.com"
-              autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
-              disabled={loading || loginLocked} />
-          </div>
-        </div>
-        <div className="access-field">
-          <label className="access-label" htmlFor="password">Password</label>
-          <div className="access-input-wrap has-trailing">
-            <KeyRound className="access-input-icon" size={16} aria-hidden="true" />
-            <input id="password" name="password" type={showPassword ? 'text' : 'password'} placeholder="Password"
-              autoComplete="current-password" value={password}
-              onChange={(e) => setPassword(e.target.value)} disabled={loading || loginLocked} />
+      <div className="access-login-stack">
+        {showSso && ssoConfig && (
+          <div className="access-sso-block">
             <button
               type="button"
-              className="access-password-toggle"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              onClick={() => setShowPassword((v) => !v)}
+              className="access-sso-button"
               disabled={loading || loginLocked}
+              onClick={() => window.location.assign(ssoStartHref)}
             >
-              {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              <ShieldCheck size={16} aria-hidden="true" />
+              <span>Sign in with {ssoConfig.providerLabel}</span>
             </button>
+            {ssoConfig.allowedDomains.length === 1 && (
+              <p className="access-sso-hint">
+                Use your @{ssoConfig.allowedDomains[0]} work email
+              </p>
+            )}
           </div>
-        </div>
-        {error && <p role="alert" className="access-error">{error}</p>}
-        {info && <p role="status" className="access-info">{info}</p>}
-        {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
-        <p className="access-recovery">
-          <button type="button" className="access-link" disabled={loginLocked} onClick={() => { setStep('forgot'); setError(''); setInfo(''); }}>
-            Forgot password
-          </button>
-        </p>
-        <button type="submit" disabled={loading || loginLocked || !email || !password}>
-          {loading ? 'Signing in...' : 'Sign in'}
-        </button>
-      </form>
+        )}
+        {showSso && showLocalForm && (
+          <div className="access-divider">
+            <span>or sign in with email and password</span>
+          </div>
+        )}
+        {!showLocalForm && error && <p role="alert" className="access-error">{error}</p>}
+        {!showLocalForm && info && <p role="status" className="access-info">{info}</p>}
+        {!showLocalForm && loadingMessage && (
+          <div className="access-progress" role="status" aria-live="polite">
+            <span className="otp-spinner" aria-hidden="true" />
+            <span>{loadingMessage}</span>
+          </div>
+        )}
+        {showLocalForm && (
+          <form onSubmit={handleLogin}>
+            <div className="access-field">
+              <label className="access-label" htmlFor="username">Email</label>
+              <div className="access-input-wrap">
+                <Mail className="access-input-icon" size={16} aria-hidden="true" />
+                <input id="username" name="username" type="email" placeholder="name@example.com"
+                  autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
+                  disabled={loading || loginLocked} />
+              </div>
+            </div>
+            <div className="access-field">
+              <label className="access-label" htmlFor="password">Password</label>
+              <div className="access-input-wrap has-trailing">
+                <KeyRound className="access-input-icon" size={16} aria-hidden="true" />
+                <input id="password" name="password" type={showPassword ? 'text' : 'password'} placeholder="Password"
+                  autoComplete="current-password" value={password}
+                  onChange={(e) => setPassword(e.target.value)} disabled={loading || loginLocked} />
+                <button
+                  type="button"
+                  className="access-password-toggle"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((v) => !v)}
+                  disabled={loading || loginLocked}
+                >
+                  {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+            {error && <p role="alert" className="access-error">{error}</p>}
+            {info && <p role="status" className="access-info">{info}</p>}
+            {loadingMessage && (
+              <div className="access-progress" role="status" aria-live="polite">
+                <span className="otp-spinner" aria-hidden="true" />
+                <span>{loadingMessage}</span>
+              </div>
+            )}
+            {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
+            <p className="access-recovery">
+              <button type="button" className="access-link" disabled={loginLocked} onClick={() => { setStep('forgot'); setError(''); setInfo(''); }}>
+                Forgot password
+              </button>
+            </p>
+            <button type="submit" disabled={loading || loginLocked || !email || !password}>
+              {loading ? 'Signing in...' : 'Sign in'}
+            </button>
+          </form>
+        )}
+      </div>
     );
   };
 
   const pageTitle = {
-    login: 'Sign in',
+    login: 'Login',
     otp: 'Verify your sign in',
     forgot: 'Enter your registered email address',
     'reset-verify': 'Verify your email',

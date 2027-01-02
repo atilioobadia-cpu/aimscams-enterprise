@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { CircleArrowRight, LogOut, Mail, Phone, UserRound, Users } from 'lucide-react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Camera, CircleArrowRight, LogOut, Mail, Phone, UserRound, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,15 +11,18 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Link, useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
+import { UserAvatar } from './ui/UserAvatar';
+import { ProfilePhotoModal } from './ui/ProfilePhotoModal';
 import { notify } from './ui/notify';
 
 type Props = { collapsed: boolean };
 
 export default function ShellSidebarAccount({ collapsed }: Props) {
-  const { status, user, signOut } = useAuth();
+  const { status, user, signOut, refresh } = useAuth();
   const { navigate } = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const fullName = user?.name?.trim() || 'Account';
   const fullNameParts = fullName.split(/\s+/).filter(Boolean);
   const displayName = fullNameParts.length > 1
@@ -28,10 +30,6 @@ export default function ShellSidebarAccount({ collapsed }: Props) {
     : fullName;
   const displayEmail = user?.email?.trim() || '';
   const displayPhone = user?.phoneNumber?.trim() || '';
-  const nameParts = displayName.split(/\s+/).filter(Boolean);
-  const initials = (nameParts.length > 1
-    ? nameParts.slice(0, 2).map((part) => part[0] ?? '').join('')
-    : (nameParts[0]?.slice(0, 2) || 'MF')).toLocaleUpperCase();
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -62,45 +60,64 @@ export default function ShellSidebarAccount({ collapsed }: Props) {
   }
 
   return (
-    <div className={`shell-sidebar-account${collapsed ? ' is-collapsed' : ''}`}>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            className="shell-sidebar-profile-trigger"
-            title={displayName}
-            aria-label={`Account menu for ${displayName}`}
+    <>
+      <div className={`shell-sidebar-account${collapsed ? ' is-collapsed' : ''}`}>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              className="shell-sidebar-profile-trigger"
+              title={displayName}
+              aria-label={`Account menu for ${displayName}`}
+            >
+              <span className="shell-sidebar-profile-avatar" aria-hidden="true">
+                <UserAvatar
+                  name={displayName}
+                  email={displayEmail}
+                  avatarUrl={user.avatarUrl}
+                  size={32}
+                  className="shell-sidebar-avatar-image"
+                />
+                <span className="shell-sidebar-profile-status" aria-hidden="true" />
+              </span>
+              {!collapsed && <span className="shell-sidebar-profile-name">{displayName}</span>}
+              {!collapsed && <CircleArrowRight className="shell-sidebar-profile-open" size={18} aria-hidden="true" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={collapsed ? 'right' : 'top'}
+            align="start"
+            sideOffset={8}
+            className="shell-sidebar-profile-menu w-64"
           >
-            <span className="shell-sidebar-profile-avatar" aria-hidden="true">
-              <Avatar className="shell-sidebar-avatar-image">
-                <AvatarFallback className="shell-profile-initials" data-initials={initials} />
-              </Avatar>
-              <span className="shell-sidebar-profile-status" aria-hidden="true" />
-            </span>
-            {!collapsed && <span className="shell-sidebar-profile-name">{displayName}</span>}
-            {!collapsed && <CircleArrowRight className="shell-sidebar-profile-open" size={18} aria-hidden="true" />}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          side={collapsed ? 'right' : 'top'}
-          align="start"
-          sideOffset={8}
-          className="shell-sidebar-profile-menu w-64"
-        >
-          <DropdownMenuLabel className="shell-profile-menu-contact">
-            {displayEmail && <span><Mail size={16} aria-hidden="true" />{displayEmail}</span>}
-            {displayPhone && <span><Phone size={16} aria-hidden="true" />{displayPhone}</span>}
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => navigate('/settings/account')}><UserRound size={16} aria-hidden="true" />Profile</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => navigate('/account/groups')}><Users size={16} aria-hidden="true" />My Groups</DropdownMenuItem>
-          {signOutError && <div className="shell-profile-signout-error" role="alert">{signOutError}</div>}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={(event) => { event.preventDefault(); void handleSignOut(); }} disabled={signingOut}>
-            <LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out...' : 'Log out'}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+            <DropdownMenuLabel className="shell-profile-menu-contact">
+              {displayEmail && <span><Mail size={16} aria-hidden="true" />{displayEmail}</span>}
+              {displayPhone && <span><Phone size={16} aria-hidden="true" />{displayPhone}</span>}
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setPhotoModalOpen(true)}>
+              <Camera size={16} aria-hidden="true" />
+              {user.avatarUrl ? 'Change profile photo' : 'Upload profile photo'}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate('/settings/account')}><UserRound size={16} aria-hidden="true" />Profile</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate('/account/groups')}><Users size={16} aria-hidden="true" />My Groups</DropdownMenuItem>
+            {signOutError && <div className="shell-profile-signout-error" role="alert">{signOutError}</div>}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={(event) => { event.preventDefault(); void handleSignOut(); }} disabled={signingOut}>
+              <LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out...' : 'Log out'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <ProfilePhotoModal
+        open={photoModalOpen}
+        onClose={() => setPhotoModalOpen(false)}
+        currentAvatarUrl={user.avatarUrl}
+        displayName={displayName}
+        email={displayEmail}
+        onUpdated={() => refresh()}
+      />
+    </>
   );
 }

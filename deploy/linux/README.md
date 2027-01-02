@@ -58,6 +58,30 @@ Copy `env.template` to `/etc/aimscams-enterprise/env`, set mode `0600`, and repl
 
 Never put these values in the repository, shell history, or chat. The migrator password is generated locally by `setup.sh` and stored in `/etc/aimscams-enterprise/migrator.env`; EF migrations run with that role while the API runs with the restricted runtime role.
 
+## Single Sign-On (OIDC SSO)
+
+AIMSCams Enterprise supports provider-agnostic **OpenID Connect (Authorization Code + PKCE)** Single Sign-On via `Authentication__Oidc__*` environment variables (disabled by default).
+
+- **Redirect / callback URL to register at your IdP**: `https://<your-domain>/api/auth/sso/callback`
+- **Pre-invited staff only**: SSO never auto-creates accounts. Only active, email-confirmed staff accounts in PostgreSQL matching `AllowedEmailDomains` can sign in, and every sign-in attempt is logged to `AuditEvents`.
+- **Break-glass access**: Leave `Authentication__Oidc__AllowLocalPasswordFallback=true` so administrators can still sign in with local Password + Email OTP during an IdP outage.
+
+Because `@mfsl.co.tz` email is hosted on Namecheap (standard SMTP/IMAP webmail without an OIDC provider), choose one identity provider to pair with it:
+
+1. **Microsoft Entra ID Free** *(recommended zero-cost cloud IdP)*
+   - Create a free Entra ID tenant and verify `mfsl.co.tz` using one DNS TXT record in Namecheap.
+   - Register a Web application with redirect URI `https://<your-domain>/api/auth/sso/callback`.
+   - Set `Authentication__Oidc__Authority=https://login.microsoftonline.com/<tenant-id>/v2.0`, `Authentication__Oidc__ProviderLabel=Microsoft`, and `Authentication__Oidc__HostedDomainHint=mfsl.co.tz`.
+2. **Google Cloud Identity Free**
+   - Sign up for Cloud Identity Free and verify `mfsl.co.tz` using one DNS TXT record in Namecheap.
+   - Create an OAuth 2.0 Web Client in Google Cloud Console with redirect URI `https://<your-domain>/api/auth/sso/callback`.
+   - Set `Authentication__Oidc__Authority=https://accounts.google.com`, `Authentication__Oidc__ProviderLabel=Google`, and `Authentication__Oidc__HostedDomainHint=mfsl.co.tz`.
+3. **Self-hosted Authentik / Keycloak** *(on the VPS)*
+   - Host under a dedicated subdomain (e.g., `https://auth.mfsl.co.tz`) and configure Namecheap SMTP (`server169.web-hosting.com:587`) for IdP verification emails.
+   - Set `Authentication__Oidc__Authority=https://auth.mfsl.co.tz/application/o/aimscams/` (Authentik) or your Keycloak realm issuer URL.
+
+Set `Authentication__Oidc__PublicBaseUrl=https://<your-domain>` in production so `redirect_uri` never relies on request headers, and set `Authentication__Oidc__RequireIdpMfaClaim=true` (or `Authentication__Oidc__RequireLocalOtp=true`) to enforce MFA on every SSO sign-in.
+
 ## Rehearsal in WSL Ubuntu 24.04
 
 The WSL rehearsal already has Node 24.22.3, .NET SDK 10.0.404, PostgreSQL 17.12, Nginx, and Certbot. Source `tools/activate-wsl.sh` from the repository checkout to use them.

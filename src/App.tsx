@@ -366,6 +366,23 @@ function Redirect({ to }: { to: string }) {
   return <OperationProgressFallback />;
 }
 
+function resolveSafeReturnUrl(search: string): string {
+  const candidate = new URLSearchParams(search).get('returnUrl')?.trim() ?? '';
+  if (
+    !candidate ||
+    candidate.length > 512 ||
+    !candidate.startsWith('/') ||
+    candidate.startsWith('//') ||
+    candidate.includes('\\') ||
+    candidate.includes('://') ||
+    candidate === '/access' ||
+    candidate.startsWith('/access?')
+  ) {
+    return '/dashboard';
+  }
+  return candidate;
+}
+
 function AccessRoute({ acceptingInvitation = false }: { acceptingInvitation?: boolean }) {
   const { status, refresh } = useAuth();
 
@@ -385,7 +402,7 @@ function AccessRoute({ acceptingInvitation = false }: { acceptingInvitation?: bo
     );
   }
   if (status === 'authenticated') {
-    return <Redirect to="/dashboard" />;
+    return <Redirect to={resolveSafeReturnUrl(window.location.search)} />;
   }
   return <StaffAccess initialStep="login" />;
 }

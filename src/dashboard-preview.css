@@ -3996,3 +3996,329 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.ui-modal-footer, .client-
   background: var(--color-blue-strong) !important;
   border-color: var(--color-blue-strong) !important;
 }
+
+/* Reusable Staff Avatar, Profile Photo Upload Modal, User Photo Strip & SSO Status Card */
+.ui-user-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-blue) 14%, #ffffff);
+  color: var(--color-blue-strong);
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+.ui-user-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.ui-user-avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.ui-user-avatar-img.is-loaded {
+  opacity: 1;
+}
+
+/* Profile Photo Upload Modal */
+.profile-photo-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  animation: pp-fade-in 160ms ease;
+}
+
+.profile-photo-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.profile-photo-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 440px);
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+  animation: pp-scale-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.profile-photo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #ffffff;
+}
+
+.profile-photo-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #0f172a;
+}
+
+.profile-photo-title-wrap h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.profile-photo-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.profile-photo-close:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.profile-photo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+}
+
+.profile-photo-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profile-photo-preview-avatar {
+  box-shadow: 0 0 0 3px #eff6ff, 0 4px 12px rgba(8, 123, 181, 0.12);
+}
+
+.profile-photo-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-photo-preview-meta strong {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.profile-photo-preview-meta span {
+  color: #475569;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-photo-preview-meta small {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.profile-photo-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 112px;
+  padding: 18px;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.profile-photo-dropzone:hover:not(:disabled),
+.profile-photo-dropzone.is-dragging {
+  border-color: var(--color-blue);
+  background: #eff6ff;
+  color: var(--color-blue-strong);
+}
+
+.profile-photo-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 13px;
+}
+
+.profile-photo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid #e5e7eb;
+  background: #f8fafc;
+}
+
+.profile-photo-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-photo-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e11d48;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.profile-photo-remove-btn:hover:not(:disabled) {
+  background: #fff1f2;
+}
+
+/* User Management inline photo strip */
+.user-photo-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  margin-bottom: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.user-photo-strip-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.user-photo-strip-meta strong {
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.user-photo-strip-meta span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* SSO Status Card in Settings -> General */
+.settings-sso-card {
+  margin-top: 24px;
+}
+
+.settings-sso-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.settings-sso-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.settings-sso-callback-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.settings-sso-callback-row code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #0f172a;
+  font-size: 12.5px;
+}
+
+@keyframes pp-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pp-scale-in {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-photo-backdrop,
+  .profile-photo-dialog,
+  .ui-user-avatar-img {
+    transition: none !important;
+    animation: none !important;
+  }
+}

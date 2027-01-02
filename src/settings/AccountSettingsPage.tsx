@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
-import { Pencil, Save, Wrench, X } from 'lucide-react';
+import { Copy, Pencil, Save, ShieldCheck, Wrench, X } from 'lucide-react';
 import { DetailSections } from '../ui/DetailSections';
 import { PageTabs } from '../ui/PageTabs';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -11,6 +11,14 @@ import { getOrganisationSettings, getOnlineCollectionSettings, setOrganisationSe
 import './branches.css';
 
 type Tab = 'info' | 'appearance';
+
+type SsoStatusSummary = {
+  enabled: boolean;
+  providerLabel: string;
+  allowedDomains: string[];
+  allowLocalPasswordFallback: boolean;
+  requireLocalOtp: boolean;
+};
 
 export default function AccountSettingsPage() {
   const [tab, setTab] = useState<Tab>('info');
@@ -201,7 +209,79 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
         }]} />
         <p>Payments with a non-account reference use the preferred product; if no matching account exists, they go to Need Attention.</p>
       </section>}
+
+      <SsoStatusSection />
     </div>
+  );
+}
+
+function SsoStatusSection() {
+  const [sso, setSso] = useState<SsoStatusSummary | null>(null);
+  const callbackUrl = `${window.location.origin}/api/auth/sso/callback`;
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/sso/config', { method: 'GET', credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || typeof data !== 'object') return;
+        const body = data as Record<string, unknown>;
+        setSso({
+          enabled: body.enabled === true,
+          providerLabel: typeof body.providerLabel === 'string' && body.providerLabel.trim()
+            ? body.providerLabel.trim()
+            : 'Single Sign-On',
+          allowedDomains: Array.isArray(body.allowedDomains)
+            ? body.allowedDomains.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            : [],
+          allowLocalPasswordFallback: body.allowLocalPasswordFallback !== false,
+          requireLocalOtp: body.requireLocalOtp === true,
+        });
+      })
+      .catch(() => {
+        if (active) setSso(null);
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function handleCopyCallback() {
+    try {
+      await navigator.clipboard.writeText(callbackUrl);
+      notify.success({ title: 'Callback URL copied', message: callbackUrl });
+    } catch {
+      notify.error({ title: 'Copy failed', message: 'Select and copy the callback URL manually.' });
+    }
+  }
+
+  return (
+    <section className="settings-general-collections settings-sso-card" aria-labelledby="sso-status-heading">
+      <div className="settings-sso-header">
+        <h2 id="sso-status-heading">
+          <ShieldCheck size={17} aria-hidden="true" />
+          <span>Single Sign-On (OIDC)</span>
+        </h2>
+        <span className={`settings-status-pill ${sso?.enabled ? 'is-active' : 'is-pending'}`}>
+          {sso?.enabled ? 'Active' : 'Not enabled'}
+        </span>
+      </div>
+      <DetailSections sections={[{
+        title: 'Identity provider configuration',
+        fields: [
+          { label: 'Status', value: sso?.enabled ? 'Active (Authorization Code + PKCE)' : 'Not enabled — Password + Email OTP active' },
+          { label: 'Provider label', value: sso?.providerLabel ?? 'Single Sign-On' },
+          { label: 'Allowed email domains', value: sso?.allowedDomains.length ? sso.allowedDomains.map((d) => `@${d}`).join(', ') : 'All pre-invited staff domains' },
+          { label: 'MFA policy', value: sso?.requireLocalOtp ? 'AIMSCAMS Email OTP step-up' : 'Identity Provider MFA' },
+          { label: 'Local password fallback', value: sso?.allowLocalPasswordFallback === false ? 'Disabled' : 'Enabled (break-glass)' },
+        ],
+      }]} />
+      <div className="settings-sso-callback-row">
+        <code>{callbackUrl}</code>
+        <ActionButton type="button" icon={<Copy />} className="button-secondary" onClick={() => void handleCopyCallback()}>
+          Copy callback URL
+        </ActionButton>
+      </div>
+      <p>Register this redirect URI in Microsoft Entra ID Free, Google Cloud Identity Free, Authentik, or Keycloak, then enable <code>Authentication__Oidc__*</code> environment variables on the server.</p>
+    </section>
   );
 }
 

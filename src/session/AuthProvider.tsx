@@ -22,6 +22,7 @@ export type SessionUser = {
   name: string;
   email: string | null;
   phoneNumber: string | null;
+  avatarUrl: string | null;
   branchNames: string[];
   hasAccessToAllBranches: boolean;
 };
@@ -50,6 +51,7 @@ type SessionResponse = {
   fullName?: unknown;
   email?: unknown;
   phoneNumber?: unknown;
+  avatarUrl?: unknown;
   branchNames?: unknown;
   hasAccessToAllBranches?: unknown;
   permissions?: unknown;
@@ -76,6 +78,7 @@ function readSession(value: unknown): ReadResult {
   }
   const email = typeof body.email === 'string' && body.email.trim() ? body.email.trim() : null;
   const phoneNumber = typeof body.phoneNumber === 'string' && body.phoneNumber.trim() ? body.phoneNumber.trim() : null;
+  const avatarUrl = typeof body.avatarUrl === 'string' && body.avatarUrl.startsWith('/api/') ? body.avatarUrl : null;
   const fullName = typeof body.fullName === 'string' && body.fullName.trim() ? body.fullName.trim() : null;
   const claimName = typeof body.name === 'string' && body.name.trim() && !body.name.includes('@')
     ? body.name.trim()
@@ -102,6 +105,7 @@ function readSession(value: unknown): ReadResult {
       name,
       email,
       phoneNumber,
+      avatarUrl,
       branchNames,
       hasAccessToAllBranches: body.hasAccessToAllBranches === true,
     },
