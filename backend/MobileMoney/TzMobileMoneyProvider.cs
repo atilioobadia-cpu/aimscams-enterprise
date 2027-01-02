@@ -170,17 +170,94 @@ public sealed class TzMobileMoneyProvider : IMobileMoneyProvider
             "Collection request accepted.", null);
     }
 
-    public Task<MobileMoneyStatusResult> QueryStatusAsync(
+    public async Task<MobileMoneyStatusResult> QueryStatusAsync(
         string internalReference, CancellationToken cancellationToken)
     {
         if (!IsConfigured)
         {
-            return Task.FromResult(new MobileMoneyStatusResult(
+            return new MobileMoneyStatusResult(
                 internalReference, null, MobileMoneyPaymentStatusValue.Failed, null, null,
-                "Provider is not configured."));
+                "Provider is not configured.");
         }
-        return Task.FromResult(new MobileMoneyStatusResult(
-            internalReference, null, MobileMoneyPaymentStatusValue.Pending, null, null, null));
+        if (string.IsNullOrWhiteSpace(internalReference))
+        {
+            return new MobileMoneyStatusResult(
+                internalReference, null, MobileMoneyPaymentStatusValue.Failed, null, null,
+                "Internal reference is required.");
+        }
+        if (_options.Sandbox)
+        {
+            return new MobileMoneyStatusResult(
+                internalReference, null, MobileMoneyPaymentStatusValue.Pending, null, null, null);
+        }
+
+        var trimmedRef = internalReference.Trim();
+        if (!Uri.TryCreate($"{_options.BaseUrl!.TrimEnd('/')}/transactions/{Uri.EscapeDataString(trimmedRef)}", UriKind.Absolute, out var targetUri))
+        {
+            return new MobileMoneyStatusResult(
+                trimmedRef, null, MobileMoneyPaymentStatusValue.Failed, null, null,
+                "Configured provider endpoint URL is invalid.");
+        }
+        var (uriAllowed, uriError) = await _outboundUrlValidator(targetUri, cancellationToken);
+        if (!uriAllowed)
+        {
+            return new MobileMoneyStatusResult(
+                trimmedRef, null, MobileMoneyPaymentStatusValue.Failed, null, null,
+                uriError ?? "Configured provider endpoint is not an allowed public HTTPS destination.");
+        }
+
+        using var client = _httpClientFactory.CreateClient("MobileMoney");
+        using var message = new HttpRequestMessage(HttpMethod.Get, targetUri);
+        message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _options.ApiKey);
+
+        using var response = await client.SendAsync(message, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var statusCode = (int)response.StatusCode;
+            var transient = statusCode is 404 or 429 or >= 500;
+            return new MobileMoneyStatusResult(
+                trimmedRef,
+                null,
+                transient ? MobileMoneyPaymentStatusValue.Pending : MobileMoneyPaymentStatusValue.Failed,
+                null,
+                null,
+                $"Provider status query returned HTTP {statusCode}.");
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            var rawStatus = root.TryGetProperty("status", out var st) ? (st.GetString() ?? "") : "";
+            var parsedStatus = rawStatus.Trim().ToUpperInvariant() switch
+            {
+                "COMPLETED" or "SUCCESS" => MobileMoneyPaymentStatusValue.Completed,
+                "FAILED" or "ERROR" => MobileMoneyPaymentStatusValue.Failed,
+                "CANCELLED" or "CANCELED" => MobileMoneyPaymentStatusValue.Cancelled,
+                "EXPIRED" or "TIMEOUT" => MobileMoneyPaymentStatusValue.Expired,
+                _ => MobileMoneyPaymentStatusValue.Pending,
+            };
+            string? providerRef = root.TryGetProperty("providerReference", out var pr) && pr.ValueKind == JsonValueKind.String
+                ? pr.GetString()
+                : null;
+            long? amount = root.TryGetProperty("amountMinorUnits", out var amt) && amt.ValueKind == JsonValueKind.Number && amt.TryGetInt64(out var parsedAmt)
+                ? parsedAmt
+                : null;
+            DateTimeOffset? completedAt = root.TryGetProperty("completedAt", out var ca) && ca.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(ca.GetString(), out var parsedCa)
+                ? parsedCa
+                : null;
+            string? failureReason = root.TryGetProperty("failureReason", out var fr) && fr.ValueKind == JsonValueKind.String
+                ? fr.GetString()
+                : null;
+            return new MobileMoneyStatusResult(trimmedRef, providerRef, parsedStatus, amount, completedAt, failureReason);
+        }
+        catch (JsonException)
+        {
+            return new MobileMoneyStatusResult(
+                trimmedRef, null, MobileMoneyPaymentStatusValue.Pending, null, null,
+                "Provider status response was not valid JSON.");
+        }
     }
 
     public Task<MobileMoneyCallbackResult> HandleCallbackAsync(
@@ -739,6 +816,146 @@ public sealed class MobileMoneyOrchestrationService(
             "mobile-money-service", now, "MobileMoneyTransaction", tx.Id.ToString(), $"{tx.InternalReference}:{normalized}"));
         await db.SaveChangesAsync(cancellationToken);
         return new MobileMoneyOrchestrationResult(true, null, 200, tx);
+    }
+
+    public async Task<int> ReconcilePendingTransactionsAsync(
+        int batchSize = 25,
+        TimeSpan? minAge = null,
+        TimeSpan? expireAfter = null,
+        CancellationToken cancellationToken = default)
+    {
+        var now = clock.GetUtcNow();
+        var minCreatedBefore = now - (minAge ?? TimeSpan.FromMinutes(2));
+        var expiryCutoff = now - (expireAfter ?? TimeSpan.FromHours(24));
+
+        var pending = await db.MobileMoneyTransactions
+            .Where(t => (t.Status == "INITIATING" || t.Status == "PENDING") && t.CreatedAt <= minCreatedBefore)
+            .OrderBy(t => t.CreatedAt)
+            .Take(Math.Clamp(batchSize, 1, 200))
+            .ToListAsync(cancellationToken);
+
+        var reconciled = 0;
+        foreach (var tx in pending)
+        {
+            var (activeProvider, _) = await ResolveActiveProviderAsync(tx.InstitutionId, cancellationToken);
+            if (!activeProvider.IsConfigured)
+            {
+                if (tx.CreatedAt <= expiryCutoff)
+                {
+                    tx.Status = "EXPIRED";
+                    tx.FailureReason = "Payment expired while awaiting reconciliation.";
+                    tx.UpdatedAt = now;
+                    db.AuditEvents.Add(AuditEvent.Record(
+                        tx.InstitutionId, tx.RequestedByUserId, "mobile-money-reconciled", "failed",
+                        "mobile-money-reconciler", now, "MobileMoneyTransaction", tx.Id.ToString(),
+                        $"{tx.InternalReference}:EXPIRED:unconfigured"));
+                    if (await TrySaveReconciliationAsync(tx, cancellationToken))
+                        reconciled++;
+                }
+                continue;
+            }
+
+            MobileMoneyStatusResult status;
+            try
+            {
+                status = await activeProvider.QueryStatusAsync(tx.InternalReference, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                continue;
+            }
+
+            var updatedAt = clock.GetUtcNow();
+            if (status.Status == MobileMoneyPaymentStatusValue.Completed)
+            {
+                if (!string.IsNullOrWhiteSpace(status.ProviderReference))
+                    tx.ProviderReference = status.ProviderReference.Trim();
+                tx.UpdatedAt = updatedAt;
+
+                if (status.AmountMinorUnits is not { } paid || paid <= 0 || paid != tx.AmountMinorUnits)
+                {
+                    tx.Status = "FAILED";
+                    tx.FailureReason = "Reconciliation amount mismatch.";
+                    db.AuditEvents.Add(AuditEvent.Record(
+                        tx.InstitutionId, tx.RequestedByUserId, "mobile-money-reconciled", "failed",
+                        "mobile-money-reconciler", updatedAt, "MobileMoneyTransaction", tx.Id.ToString(),
+                        $"{tx.InternalReference}:FAILED:amount-mismatch"));
+                    if (await TrySaveReconciliationAsync(tx, cancellationToken))
+                        reconciled++;
+                    continue;
+                }
+
+                tx.Status = "COMPLETED";
+                tx.CompletedAt = status.CompletedAt ?? updatedAt;
+                db.AuditEvents.Add(AuditEvent.Record(
+                    tx.InstitutionId, tx.RequestedByUserId, "mobile-money-reconciled", "success",
+                    "mobile-money-reconciler", updatedAt, "MobileMoneyTransaction", tx.Id.ToString(),
+                    $"{tx.InternalReference}:COMPLETED"));
+                if (await TrySaveReconciliationAsync(tx, cancellationToken))
+                {
+                    var eventType = tx.TargetType == "DISBURSEMENT"
+                        ? "mobile-money.disbursement.completed"
+                        : "mobile-money.completed";
+                    await outbox.EnqueueAsync(
+                        tx.InstitutionId,
+                        channel: "SMS",
+                        eventType: eventType,
+                        recipient: tx.PhoneNumber,
+                        payloadJson: JsonSerializer.Serialize(new
+                        {
+                            tx.InternalReference,
+                            tx.ProviderReference,
+                            tx.AmountMinorUnits,
+                            tx.Currency,
+                            tx.TargetType,
+                            provider = activeProvider.ProviderName
+                        }),
+                        idempotencyKey: $"momo-completed:{tx.InternalReference}",
+                        cancellationToken: cancellationToken);
+                    reconciled++;
+                }
+            }
+            else if (status.Status is MobileMoneyPaymentStatusValue.Failed or MobileMoneyPaymentStatusValue.Cancelled or MobileMoneyPaymentStatusValue.Expired)
+            {
+                tx.Status = status.Status.ToString().ToUpperInvariant();
+                tx.FailureReason = status.FailureReason ?? $"Provider status poll reported {tx.Status}.";
+                tx.UpdatedAt = updatedAt;
+                db.AuditEvents.Add(AuditEvent.Record(
+                    tx.InstitutionId, tx.RequestedByUserId, "mobile-money-reconciled", "failed",
+                    "mobile-money-reconciler", updatedAt, "MobileMoneyTransaction", tx.Id.ToString(),
+                    $"{tx.InternalReference}:{tx.Status}"));
+                if (await TrySaveReconciliationAsync(tx, cancellationToken))
+                    reconciled++;
+            }
+            else if (tx.CreatedAt <= expiryCutoff)
+            {
+                tx.Status = "EXPIRED";
+                tx.FailureReason = "Payment timed out awaiting provider confirmation.";
+                tx.UpdatedAt = updatedAt;
+                db.AuditEvents.Add(AuditEvent.Record(
+                    tx.InstitutionId, tx.RequestedByUserId, "mobile-money-reconciled", "failed",
+                    "mobile-money-reconciler", updatedAt, "MobileMoneyTransaction", tx.Id.ToString(),
+                    $"{tx.InternalReference}:EXPIRED:timeout"));
+                if (await TrySaveReconciliationAsync(tx, cancellationToken))
+                    reconciled++;
+            }
+        }
+
+        return reconciled;
+    }
+
+    private async Task<bool> TrySaveReconciliationAsync(MobileMoneyTransaction tx, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.Entry(tx).State = EntityState.Detached;
+            return false;
+        }
     }
 
     public async Task<IReadOnlyList<MobileMoneyTransaction>> ListAsync(

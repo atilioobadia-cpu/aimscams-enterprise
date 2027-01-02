@@ -310,6 +310,7 @@ builder.Services.AddScoped<TermDepositService>();
 builder.Services.AddScoped<OutboxService>();
 builder.Services.AddHostedService<OutboxDispatcherHostedService>();
 builder.Services.AddScoped<MobileMoneyOrchestrationService>();
+builder.Services.AddHostedService<MobileMoneyReconciliationHostedService>();
 builder.Services.AddScoped<ClientDocumentService>();
 builder.Services.AddScoped<CrbExportService>();
 builder.Services.AddScoped<CollectionsService>();

@@ -275,6 +275,7 @@ export default function ClientsPreview() {
         <div className="clients-grid-area">
           <div className="grid-wrap clients-table-scroll">
           <table className="data-grid">
+            <caption className="visually-hidden">Clients</caption>
               <thead>
                 <tr>
                   <th scope="col">S/N</th>

@@ -419,6 +419,7 @@ export default function SavingsPage() {
           <>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
+                <caption className="visually-hidden">Savings accounts</caption>
                 <thead>
                   <tr>
                     <th scope="col" className="ui-serial-number">S/N</th>

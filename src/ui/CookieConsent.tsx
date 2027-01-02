@@ -1,8 +1,29 @@
 import { useEffect, useState } from 'react';
+import { apiSend } from '../api/client';
+import { useAuth } from '../session/AuthProvider';
 
 const COOKIE_CONSENT_KEY = 'aimscams-cookie-consent';
+const COOKIE_CONSENT_SYNCED_KEY = 'aimscams-cookie-consent-synced';
+
+function recordServerCookieConsent() {
+  void apiSend('POST', '/api/consent/grant', {
+    consentType: 'cookies-essential',
+    version: '1.0',
+  })
+    .then(() => {
+      try {
+        window.sessionStorage.setItem(COOKIE_CONSENT_SYNCED_KEY, '1');
+      } catch {
+        // Ignore session storage quota/privacy restrictions.
+      }
+    })
+    .catch(() => {
+      // Non-blocking: local banner preference remains saved.
+    });
+}
 
 export function CookieConsent() {
+  const { status } = useAuth();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -12,9 +33,23 @@ export function CookieConsent() {
     }
   }, []);
 
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    if (localStorage.getItem(COOKIE_CONSENT_KEY) !== 'accepted') return;
+    try {
+      if (window.sessionStorage.getItem(COOKIE_CONSENT_SYNCED_KEY) === '1') return;
+    } catch {
+      return;
+    }
+    recordServerCookieConsent();
+  }, [status]);
+
   const accept = () => {
     localStorage.setItem(COOKIE_CONSENT_KEY, 'accepted');
     setVisible(false);
+    if (status === 'authenticated') {
+      recordServerCookieConsent();
+    }
   };
 
   const decline = () => {
