@@ -178,7 +178,11 @@ public class SchedulerAndReportTests
         });
         await db.SaveChangesAsync();
         var service = new RestructuringService(db, TimeProvider.System);
-        var app = await service.CreateAsync(instId, loanId, 0, "Months", 10m, "Test", Guid.NewGuid(), default);
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(instId, loanId, 0, "Months", 10m, "Test", Guid.NewGuid(), default));
+        Assert.Contains("tenure", ex.Message, StringComparison.OrdinalIgnoreCase);
+        var app = new RestructuringApplication { Id = Guid.NewGuid(), InstitutionId = instId, LoanAccountId = loanId, RequestedByUserId = Guid.NewGuid(), Status = "Pending", Reason = "Legacy", OriginalTenure = 12, NewTenure = 0, TenureUnit = "Months", CreatedAt = DateTimeOffset.UtcNow };
+        db.RestructuringApplications.Add(app);
+        await db.SaveChangesAsync();
         var (success, error) = await service.ApproveAsync(instId, app.Id, Guid.NewGuid(), default);
         Assert.False(success);
         Assert.Contains("positive", error);

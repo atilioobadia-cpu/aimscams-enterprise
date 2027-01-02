@@ -601,6 +601,10 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(close => new { close.InstitutionId, close.IdempotencyKey }).IsUnique();
             entity.HasIndex(close => close.TransactionId).IsUnique();
             entity.HasIndex(close => new { close.InstitutionId, close.TellerUserId, close.Status });
+            entity.HasIndex(close => new { close.InstitutionId, close.TellerUserId })
+                .IsUnique()
+                .HasFilter("\"Status\" = 'PendingApproval'")
+                .HasDatabaseName("IX_TellerCashCloseRecords_OnePendingPerTeller");
             entity.HasOne<StaffUser>().WithMany().HasForeignKey(close => close.TellerUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Branch>().WithMany().HasForeignKey(close => close.BranchId)
@@ -633,6 +637,10 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.SourceReference }).IsUnique();
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.BranchId });
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.Status });
+            entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.ReversalOfId })
+                .IsUnique()
+                .HasFilter("\"ReversalOfId\" IS NOT NULL AND \"Status\" IN ('PENDING_APPROVAL', 'POSTED')")
+                .HasDatabaseName("IX_FinancialTransactions_OneActiveReversal");
             entity.HasIndex(transaction => transaction.LoanDisbursementDetailId);
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(transaction => transaction.LoanAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -874,10 +882,26 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasMaxLength(32);
             entity.Property(x => x.Currency).HasMaxLength(8);
+            entity.Property(x => x.Version)
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken()
+                .HasColumnType("xid")
+                .HasColumnName("xmin");
             entity.HasIndex(x => new { x.InstitutionId, x.TransactionId }).IsUnique();
             entity.HasIndex(x => new { x.InstitutionId, x.ResolutionTransactionId }).IsUnique();
         });
-        builder.Entity<RestructuringApplication>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Status).HasMaxLength(32); entity.Property(x => x.Reason).HasMaxLength(512); entity.Property(x => x.TenureUnit).HasMaxLength(16); });
+        builder.Entity<RestructuringApplication>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(32);
+            entity.Property(x => x.Reason).HasMaxLength(512);
+            entity.Property(x => x.TenureUnit).HasMaxLength(16);
+            entity.Property(x => x.Version)
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken()
+                .HasColumnType("xid")
+                .HasColumnName("xmin");
+        });
         builder.Entity<ArrearsClassificationRecord>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Classification).HasMaxLength(32); });
         builder.Entity<LoanGuarantor>(entity =>
         {
@@ -920,7 +944,12 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(128);
             entity.HasIndex(x => new { x.InstitutionId, x.GroupId, x.MeetingDate });
+            entity.HasIndex(x => new { x.InstitutionId, x.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("\"IdempotencyKey\" IS NOT NULL")
+                .HasDatabaseName("IX_CollectionSheetBatches_IdempotencyKey");
         });
         builder.Entity<TaxRate>(entity =>
         {

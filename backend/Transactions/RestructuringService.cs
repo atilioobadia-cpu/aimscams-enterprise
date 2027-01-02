@@ -3,6 +3,13 @@ using Aimscams.Enterprise.Api.Access;
 
 namespace Aimscams.Enterprise.Api.Transactions;
 
+public sealed record CreateRestructuringRequest(
+    Guid LoanAccountId,
+    int NewTenure,
+    string TenureUnit,
+    decimal? NewInterestRate,
+    string Reason);
+
 public sealed class RestructuringApplication
 {
     public Guid Id { get; set; }
@@ -22,17 +29,60 @@ public sealed class RestructuringApplication
     public DateTimeOffset? ApprovedAt { get; set; }
     public DateTimeOffset? PostedAt { get; set; }
     public string? Error { get; set; }
+    public uint Version { get; set; }
 }
 
 public sealed class RestructuringService(EnterpriseDbContext db, TimeProvider clock)
 {
+    private static readonly Dictionary<string, string> AllowedTenureUnits = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Days"] = "Days",
+        ["Weeks"] = "Weeks",
+        ["Months"] = "Months",
+        ["Years"] = "Years",
+    };
+
+    private static readonly HashSet<string> EligibleStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ACTIVE",
+        "DISBURSED",
+        "DELINQUENT",
+        "OVERDUE",
+    };
+
     public async Task<RestructuringApplication> CreateAsync(
         Guid institutionId, Guid loanAccountId, int newTenure, string tenureUnit,
         decimal? newInterestRate, string reason, Guid requestedByUserId, CancellationToken cancellationToken)
     {
+        if (newTenure is <= 0 or > 600)
+            throw new ArgumentException("New tenure must be between 1 and 600.");
+
+        if (string.IsNullOrWhiteSpace(tenureUnit) || !AllowedTenureUnits.TryGetValue(tenureUnit.Trim(), out var normalizedUnit))
+            throw new ArgumentException("Tenure unit must be Days, Weeks, Months, or Years.");
+
+        if (newInterestRate is < 0m or > 100m)
+            throw new ArgumentException("New interest rate must be between 0% and 100%.");
+
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 512)
+            throw new ArgumentException("Provide a restructuring reason up to 512 characters.");
+
         var loan = await db.LoanAccounts.SingleOrDefaultAsync(
             l => l.Id == loanAccountId && l.InstitutionId == institutionId, cancellationToken);
         if (loan is null) throw new InvalidOperationException("Loan account not found.");
+
+        if (!EligibleStatuses.Contains(loan.Status ?? ""))
+            throw new InvalidOperationException("Only active, disbursed, or delinquent loans can be restructured.");
+
+        var outstandingPrincipal = loan.DisbursedPrincipalMinorUnits > 0
+            ? loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits
+            : (long)Math.Round(loan.Balance * 100m, MidpointRounding.AwayFromZero);
+        if (outstandingPrincipal <= 0)
+            throw new InvalidOperationException("Loan has no positive outstanding principal to restructure.");
+
+        var hasPending = await db.Set<RestructuringApplication>().AsNoTracking()
+            .AnyAsync(r => r.InstitutionId == institutionId && r.LoanAccountId == loanAccountId && r.Status == "Pending", cancellationToken);
+        if (hasPending)
+            throw new InvalidOperationException("A restructuring application is already pending for this loan.");
 
         var app = new RestructuringApplication
         {
@@ -41,12 +91,12 @@ public sealed class RestructuringService(EnterpriseDbContext db, TimeProvider cl
             LoanAccountId = loanAccountId,
             RequestedByUserId = requestedByUserId,
             Status = "Pending",
-            Reason = reason,
+            Reason = reason.Trim(),
             OriginalTenure = loan.Tenure,
             NewTenure = newTenure,
-            TenureUnit = tenureUnit,
+            TenureUnit = normalizedUnit,
             NewInterestRate = newInterestRate,
-            OutstandingPrincipalMinorUnits = loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits,
+            OutstandingPrincipalMinorUnits = outstandingPrincipal,
             OutstandingInterestMinorUnits = loan.AccruedInterestMinorUnits,
             CreatedAt = clock.GetUtcNow()
         };
@@ -108,7 +158,15 @@ public sealed class RestructuringService(EnterpriseDbContext db, TimeProvider cl
         app.ApprovedByUserId = approvedByUserId;
         app.ApprovedAt = clock.GetUtcNow();
         app.Error = "Approved. Actual restructuring posting (schedule regeneration + GL) requires approved Finance policy for interest treatment and fees.";
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return (false, "This restructuring application was modified by another request. Refresh and try again.");
+        }
         return (true, app.Error);
     }
 

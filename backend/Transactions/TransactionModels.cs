@@ -22,6 +22,7 @@ public sealed class FinancialTransaction
     public Guid? LinkedInterBranchTransactionId { get; set; }
     public Guid? EnforcedGuarantorId { get; set; }
     public Guid? ShareAccountId { get; set; }
+    public Guid? CounterpartyShareAccountId { get; set; }
     public string? ShareOperation { get; set; }
     public long ShareUnits { get; set; }
     public Guid? ShareDividendDeclarationId { get; set; }
@@ -206,7 +207,8 @@ public sealed record SharePostingInput(
     string Operation,
     long Units,
     Guid? DividendDeclarationId = null,
-    Guid? DividendPayoutId = null);
+    Guid? DividendPayoutId = null,
+    Guid? CounterpartyShareAccountId = null);
 
 public sealed record CreateTransactionRequest(
     string Type,

@@ -1,6 +1,7 @@
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Messaging;
+using Aimscams.Enterprise.Api.Security;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
@@ -11,7 +12,8 @@ public sealed class ServiceProviderService(
     EnterpriseDbContext db,
     IDataProtectionProvider dataProtection,
     OutboxService outbox,
-    TimeProvider clock)
+    TimeProvider clock,
+    IConfiguration? configuration = null)
 {
     private readonly IDataProtector _protector = dataProtection.CreateProtector("ServiceProviderSecrets.v1");
 
@@ -61,8 +63,19 @@ public sealed class ServiceProviderService(
             return ServiceProviderOpResult<ServiceProviderConfigView>.Fail("Unsupported category.", 400);
         if (!ServiceProviderModes.All.Contains(mode))
             return ServiceProviderOpResult<ServiceProviderConfigView>.Fail("Mode must be SANDBOX or LIVE.", 400);
-        if (baseUrl is not null && !Uri.TryCreate(baseUrl, UriKind.Absolute, out _))
-            return ServiceProviderOpResult<ServiceProviderConfigView>.Fail("Base URL must be a valid absolute URL.", 400);
+        if (baseUrl is not null)
+        {
+            var (baseValid, baseError) = OutboundUrlValidator.ValidateProviderBaseUrl(baseUrl, requireHttps: true);
+            if (!baseValid)
+                return ServiceProviderOpResult<ServiceProviderConfigView>.Fail(baseError ?? "Base URL must be a valid public HTTPS URL.", 400);
+        }
+        if (callbackUrl is not null)
+        {
+            var (cbValid, cbNormalized, cbError) = OutboundUrlValidator.ValidateCallbackUrl(callbackUrl, configuration?["Frontend:BaseUrl"]);
+            if (!cbValid)
+                return ServiceProviderOpResult<ServiceProviderConfigView>.Fail(cbError ?? "Callback URL is not allowed.", 400);
+            callbackUrl = cbNormalized;
+        }
 
         var now = clock.GetUtcNow();
         ServiceProviderConfig entity;
@@ -198,10 +211,11 @@ public sealed class ServiceProviderService(
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(entity.BaseUrl) || !entity.BaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            var (baseValid, baseError) = OutboundUrlValidator.ValidateProviderBaseUrl(entity.BaseUrl, requireHttps: true);
+            if (!baseValid)
             {
                 status = "FAIL";
-                message = "LIVE mode requires an HTTPS Base URL.";
+                message = baseError ?? "LIVE mode requires a valid public HTTPS Base URL.";
             }
             else if (string.IsNullOrWhiteSpace(entity.EncryptedApiKey))
             {
@@ -210,8 +224,8 @@ public sealed class ServiceProviderService(
             }
             else
             {
-                status = "PASS";
-                message = $"LIVE configuration verified for {entity.ProviderCode} (HTTPS endpoint and encrypted credentials present).";
+                status = "CONFIG_VERIFIED";
+                message = $"LIVE configuration validated for {entity.ProviderCode} (public HTTPS endpoint & encrypted credentials present). No live network call was performed.";
             }
         }
 
@@ -222,7 +236,7 @@ public sealed class ServiceProviderService(
 
         db.AuditEvents.Add(AuditEvent.Record(
             scope.InstitutionId, scope.UserId, "service-provider-tested",
-            status == "PASS" ? "success" : "failed", "settings", now,
+            status is "PASS" or "CONFIG_VERIFIED" ? "success" : "failed", "settings", now,
             "ServiceProviderConfig", entity.Id.ToString(), $"{entity.ProviderCode}:{status}"));
 
         await db.SaveChangesAsync(cancellationToken);

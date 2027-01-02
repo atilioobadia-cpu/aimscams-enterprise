@@ -378,7 +378,7 @@ export default function ShareAccountsPage() {
         units,
         reference: transferReference.trim() || undefined,
       });
-      notify.success({ title: 'Shares transferred', message: `Transferred ${units} unit(s) successfully.` });
+      notify.success({ title: 'Transfer submitted', message: `Submitted transfer of ${units} unit(s) for checker approval.` });
       setTransferUnitsText('');
       setTransferReference('');
       await loadAll();

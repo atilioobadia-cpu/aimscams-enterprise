@@ -95,19 +95,16 @@ public sealed class TellerCashCloseService(
     TransactionPostingService transactions,
     TimeProvider clock)
 {
-    public async Task<string?> ValidateForApprovalAsync(
-        Guid institutionId,
-        Guid transactionId,
+    internal static async Task<string?> ValidateCloseBalanceAsync(
+        EnterpriseDbContext db,
+        TellerCashCloseRecord close,
         CancellationToken cancellationToken)
     {
-        var close = await db.TellerCashCloseRecords.SingleOrDefaultAsync(item =>
-            item.InstitutionId == institutionId && item.TransactionId == transactionId, cancellationToken);
-        if (close is null) return null;
         var ledger = await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
-            item.InstitutionId == institutionId && item.Id == close.TellerLedgerId && item.IsActive, cancellationToken);
+            item.InstitutionId == close.InstitutionId && item.Id == close.TellerLedgerId && item.IsActive, cancellationToken);
         if (ledger is null) return "The teller cash ledger is no longer available.";
         var balance = await db.LedgerBalances.AsNoTracking().SingleOrDefaultAsync(item =>
-            item.InstitutionId == institutionId && item.LedgerId == ledger.Id, cancellationToken);
+            item.InstitutionId == close.InstitutionId && item.LedgerId == ledger.Id, cancellationToken);
         try
         {
             var currentExpected = TellerCashBalance.Calculate(ledger, balance);
@@ -119,6 +116,17 @@ public sealed class TellerCashCloseService(
         {
             return "The teller cash book balance is outside the supported amount range.";
         }
+    }
+
+    public async Task<string?> ValidateForApprovalAsync(
+        Guid institutionId,
+        Guid transactionId,
+        CancellationToken cancellationToken)
+    {
+        var close = await db.TellerCashCloseRecords.SingleOrDefaultAsync(item =>
+            item.InstitutionId == institutionId && item.TransactionId == transactionId, cancellationToken);
+        if (close is null) return null;
+        return await ValidateCloseBalanceAsync(db, close, cancellationToken);
     }
 
     public async Task<(TellerCashCloseQuote? Quote, string? Error)> GetQuoteAsync(
@@ -207,7 +215,15 @@ public sealed class TellerCashCloseService(
         if (variance == 0)
         {
             db.TellerCashCloseRecords.Add(close);
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            {
+                db.ChangeTracker.Clear();
+                return TellerCashCloseResult.Fail("A teller cash close is already awaiting approval.", 409);
+            }
             return TellerCashCloseResult.Ok(ToView(close, quote.TellerName));
         }
 
@@ -258,9 +274,27 @@ public sealed class TellerCashCloseService(
 
         close.TransactionId = submitted.Transaction.Id;
         db.TellerCashCloseRecords.Add(close);
-        await db.SaveChangesAsync(cancellationToken);
-        if (dbTransaction is not null) await dbTransaction.CommitAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            if (dbTransaction is not null) await dbTransaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return TellerCashCloseResult.Fail("A teller cash close is already awaiting approval.", 409);
+        }
         return TellerCashCloseResult.Ok(ToView(close, quote.TellerName));
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException exception)
+    {
+        for (var current = exception as Exception; current is not null; current = current.InnerException)
+        {
+            if (current is Npgsql.PostgresException { SqlState: "23505" }) return true;
+        }
+        return false;
     }
 
     private async Task<string> GetTellerNameAsync(BranchScope scope, CancellationToken cancellationToken) =>

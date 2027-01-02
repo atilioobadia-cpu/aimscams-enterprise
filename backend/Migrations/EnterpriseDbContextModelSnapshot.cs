@@ -4240,6 +4240,11 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasIndex("InstitutionId", "IdempotencyKey")
                         .IsUnique();
 
+                    b.HasIndex("InstitutionId", "TellerUserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TellerCashCloseRecords_OnePendingPerTeller")
+                        .HasFilter("\"Status\" = 'PendingApproval'");
+
                     b.HasIndex("InstitutionId", "TellerUserId", "Status");
 
                     b.ToTable("TellerCashCloseRecords");
@@ -5614,6 +5619,10 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
 
@@ -5642,6 +5651,11 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("InstitutionId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CollectionSheetBatches_IdempotencyKey")
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
                     b.HasIndex("InstitutionId", "GroupId", "MeetingDate");
 
                     b.ToTable("CollectionSheetBatches");
@@ -5669,6 +5683,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("text");
 
                     b.Property<Guid?>("CheckerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CounterpartyShareAccountId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -5826,6 +5843,11 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "Number")
                         .IsUnique();
+
+                    b.HasIndex("InstitutionId", "ReversalOfId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinancialTransactions_OneActiveReversal")
+                        .HasFilter("\"ReversalOfId\" IS NOT NULL AND \"Status\" IN ('PENDING_APPROVAL', 'POSTED')");
 
                     b.HasIndex("InstitutionId", "SourceReference")
                         .IsUnique();
@@ -6178,6 +6200,12 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid?>("TransactionId")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("InstitutionId", "ResolutionTransactionId")
@@ -6248,6 +6276,12 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
