@@ -13,6 +13,7 @@ public sealed class DistributedRateLimitMiddleware(
 {
     private static readonly (string Prefix, string Policy, int Limit, TimeSpan Window)[] Policies =
     [
+        ("/api/mobile-money/callbacks", "webhook", 60, TimeSpan.FromMinutes(1)),
         ("/api/auth", "auth", 20, TimeSpan.FromMinutes(1)),
         ("/api/accounting/interest-accrual/run", "financial", 120, TimeSpan.FromMinutes(1)),
         ("/api/transactions", "financial", 120, TimeSpan.FromMinutes(1)),
@@ -51,30 +52,7 @@ public sealed class DistributedRateLimitMiddleware(
             return;
         }
 
-        // Trusted-proxy handling: only honour X-Forwarded-For when the direct
-        // peer is a configured trusted proxy. Walk from the right to pick the
-        // first untrusted hop so an attacker cannot spoof the leftmost entry.
-        var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        var trustedProxies = configuration.GetSection("RateLimiting:TrustedProxies").Get<string[]>() ?? [];
-        if (trustedProxies.Contains(context.Connection.RemoteIpAddress?.ToString()))
-        {
-            var forwarded = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(forwarded))
-            {
-                var hops = forwarded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                string? untrustedHop = null;
-                for (var i = hops.Length - 1; i >= 0; i--)
-                {
-                    if (!trustedProxies.Contains(hops[i]))
-                    {
-                        untrustedHop = hops[i];
-                        break;
-                    }
-                }
-                clientIp = untrustedHop ?? (hops.Length > 0 ? hops[0] : clientIp);
-            }
-        }
-
+        var clientIp = ClientIpResolver.Resolve(context, configuration, "RateLimiting:TrustedProxies");
         var partitionKey = $"{clientIp}:{context.User?.Identity?.Name ?? "anonymous"}";
 
         var service = context.RequestServices.GetRequiredService<DistributedRateLimitService>();

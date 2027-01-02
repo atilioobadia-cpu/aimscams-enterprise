@@ -10,6 +10,7 @@ public sealed class StubMobileMoneyProvider : IMobileMoneyProvider
 {
     public string ProviderName => "Stub (not configured)";
     public bool IsConfigured => false;
+    public bool IsSandbox => false;
 
     public Task<MobileMoneyPaymentResult> InitiatePaymentAsync(
         MobileMoneyPaymentRequest request, CancellationToken cancellationToken) =>

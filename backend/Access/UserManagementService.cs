@@ -129,11 +129,23 @@ public sealed class UserManagementService(
             }
         }
 
-        var existingBranches = await db.UserBranchAccesses.Where(b => b.UserId == userId).ToListAsync(cancellationToken);
-        db.UserBranchAccesses.RemoveRange(existingBranches);
         if (input.BranchIds is not null)
         {
-            foreach (var branchId in input.BranchIds)
+            var branchIds = input.BranchIds.Where(id => id != Guid.Empty).Distinct().ToList();
+            if (branchIds.Count > 0)
+            {
+                var hasForeignBranch = await db.Branches.AsNoTracking()
+                    .AnyAsync(b => branchIds.Contains(b.Id) && b.InstitutionId != institutionId, cancellationToken);
+                if (hasForeignBranch)
+                {
+                    throw new ArgumentException("One or more selected branches do not belong to this institution.");
+                }
+            }
+
+            var existingBranches = await db.UserBranchAccesses.Where(b => b.UserId == userId).ToListAsync(cancellationToken);
+            db.UserBranchAccesses.RemoveRange(existingBranches);
+            user.HasAccessToAllBranches = branchIds.Count == 0;
+            foreach (var branchId in branchIds)
             {
                 db.UserBranchAccesses.Add(new UserBranchAccess
                 {

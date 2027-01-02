@@ -24,6 +24,7 @@ public sealed class MobileMoneyTransaction
     public Guid? FinancialTransactionId { get; set; }
     public string? RawCallbackPayload { get; set; }
     public Guid RequestedByUserId { get; set; }
+    public uint Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? CompletedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

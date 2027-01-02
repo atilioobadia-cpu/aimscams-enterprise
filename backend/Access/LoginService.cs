@@ -33,6 +33,10 @@ public sealed class LoginService(
     EmailChallengeIssuer issuer,
     SignInPolicy signInPolicy)
 {
+    private static readonly StaffUser DummyUser = new() { UserName = "dummy@example.invalid" };
+    private static readonly string DummyPasswordHash =
+        new PasswordHasher<StaffUser>().HashPassword(DummyUser, "Dummy-Timing-Equalization-P@ssw0rd!2027");
+
     public async Task<LoginResult> StartAsync(
         string email, string password, CancellationToken cancellationToken)
     {
@@ -43,20 +47,25 @@ public sealed class LoginService(
             !user.EmailConfirmed ||
             !user.LockoutEnabled)
         {
+            // Equalize PBKDF2 work when an account is missing or ineligible.
+            new PasswordHasher<StaffUser>().VerifyHashedPassword(DummyUser, DummyPasswordHash, password ?? "");
             return LoginResult.Rejected;
         }
 
         var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
+        var passwordValid = await users.CheckPasswordAsync(user, password ?? "");
+
         if (lockout.IsLocked)
         {
-            return LoginResult.Locked(lockout, now);
+            // Only disclose lockout state when the caller proves knowledge of the password.
+            return passwordValid ? LoginResult.Locked(lockout, now) : LoginResult.Rejected;
         }
 
-        if (!await users.CheckPasswordAsync(user, password ?? ""))
+        if (!passwordValid)
         {
-            lockout = await security.RegisterFailureAsync(
+            await security.RegisterFailureAsync(
                 user.Id, AuthFactor.Password, now, cancellationToken);
-            return lockout.IsLocked ? LoginResult.Locked(lockout, now) : LoginResult.Rejected;
+            return LoginResult.Rejected;
         }
 
         await security.RegisterSuccessAsync(user.Id, AuthFactor.Password, now, cancellationToken);

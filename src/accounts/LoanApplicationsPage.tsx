@@ -1428,7 +1428,7 @@ export default function LoanApplicationsPage({ editId, createMode }: LoanApplica
                           </label>
                           <label className="pw-field">
                             <span>Document</span>
-                            <input key={collateralDocumentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setCollateralDocumentFile(e.target.files?.[0] ?? null)} />
+                            <input key={collateralDocumentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.csv,.tsv,.txt,application/pdf,image/png,image/jpeg,image/gif,image/webp,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setCollateralDocumentFile(e.target.files?.[0] ?? null)} />
                           </label>
                           {collateralDocumentFileName && collateralId && (
                             <div className="pw-field-full">
@@ -1620,7 +1620,7 @@ export default function LoanApplicationsPage({ editId, createMode }: LoanApplica
                       </div>
                       <label className="pw-field">
                         <span>Document File <span className="required-marker" aria-hidden="true">*</span></span>
-                        <input key={documentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} />
+                        <input key={documentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.csv,.tsv,.txt,application/pdf,image/png,image/jpeg,image/gif,image/webp,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} />
                       </label>
                       <div className="pw-inline-actions">
                         <button type="button" className="pw-inline-btn" onClick={addWizardDocument} disabled={documentBusy || !documentFile}>

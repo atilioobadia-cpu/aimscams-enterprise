@@ -30,6 +30,8 @@ public sealed class TzMobileMoneyProvider : IMobileMoneyProvider
 
     public string ProviderName => _options.Provider;
 
+    public bool IsSandbox => _options.Sandbox;
+
     public bool IsConfigured =>
         _options.Sandbox ||
         (!string.IsNullOrWhiteSpace(_options.BaseUrl) &&
@@ -110,7 +112,8 @@ public sealed class TzMobileMoneyProvider : IMobileMoneyProvider
         }
 
         using var client = _httpClientFactory.CreateClient("MobileMoney");
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"{_options.BaseUrl!.TrimEnd('/')}/collections");
+        var endpointPath = request.IsDisbursement ? "disbursements" : "collections";
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"{_options.BaseUrl!.TrimEnd('/')}/{endpointPath}");
         message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _options.ApiKey);
         message.Content = new StringContent(JsonSerializer.Serialize(new
         {
@@ -198,14 +201,26 @@ public sealed class MobileMoneyOrchestrationService(
     IMobileMoneyProvider provider,
     OutboxService outbox,
     TimeProvider clock,
-    IHttpClientFactory? httpClientFactory = null)
+    IHttpClientFactory? httpClientFactory = null,
+    IHostEnvironment? environment = null)
 {
+    private static readonly HashSet<string> IneligibleDisbursementLoanStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Closed",
+        "Written off",
+        "Written-off",
+        "WrittenOff",
+        "Rejected",
+        "Cancelled",
+        "Canceled",
+    };
+
     private async Task<(IMobileMoneyProvider Provider, bool IsSandbox)> ResolveActiveProviderAsync(
         Guid institutionId,
         CancellationToken cancellationToken)
     {
         if (provider.IsConfigured)
-            return (provider, true);
+            return (provider, provider.IsSandbox);
 
         var config = await db.ServiceProviderConfigs.AsNoTracking()
             .Where(x => x.InstitutionId == institutionId &&
@@ -270,27 +285,23 @@ public sealed class MobileMoneyOrchestrationService(
         if (branchId is { } bid && !scope.Allows(bid))
             return new MobileMoneyOrchestrationResult(false, "Target account is outside your branch scope.", 403);
 
-        // Duplicate payment prevention: check for a pending transaction with the same
-        // phone, amount, and target within the last 5 minutes.
+        // Duplicate payment prevention: check for an in-flight transaction with the same
+        // phone, amount, target type, and target account within the last 5 minutes.
         var duplicateWindow = clock.GetUtcNow().AddMinutes(-5);
         var duplicateExists = await db.MobileMoneyTransactions.AsNoTracking().AnyAsync(
             t => t.InstitutionId == scope.InstitutionId &&
                  t.PhoneNumber == msisdn &&
                  t.AmountMinorUnits == input.AmountMinorUnits &&
                  t.TargetType == targetType &&
-                 t.Status == "PENDING" &&
+                 t.SavingsAccountId == input.SavingsAccountId &&
+                 t.LoanAccountId == input.LoanAccountId &&
+                 (t.Status == "INITIATING" || t.Status == "PENDING") &&
                  t.CreatedAt >= duplicateWindow, cancellationToken);
         if (duplicateExists)
             return new MobileMoneyOrchestrationResult(false, "A pending payment for the same amount and phone number already exists. Please wait for it to complete or expire.", 409);
 
         var now = clock.GetUtcNow();
         var internalRef = await new NumberSequenceService(db).NextMobileMoneyReferenceAsync(scope.InstitutionId, cancellationToken);
-        var result = await activeProvider.InitiatePaymentAsync(new MobileMoneyPaymentRequest(
-            msisdn, input.AmountMinorUnits, "TZS", internalRef,
-            input.Description?.Trim() ?? $"AIMSCAMS {targetType} collection",
-            input.CallbackUrl?.Trim() ?? "/api/mobile-money/callbacks/" + activeProvider.ProviderName.ToLowerInvariant()),
-            cancellationToken);
-
         var tx = new MobileMoneyTransaction
         {
             Id = Guid.NewGuid(),
@@ -298,7 +309,6 @@ public sealed class MobileMoneyOrchestrationService(
             BranchId = branchId,
             Provider = activeProvider.ProviderName,
             InternalReference = internalRef,
-            ProviderReference = result.ProviderReference,
             PhoneNumber = msisdn,
             AmountMinorUnits = input.AmountMinorUnits,
             Currency = "TZS",
@@ -306,16 +316,45 @@ public sealed class MobileMoneyOrchestrationService(
             SavingsAccountId = input.SavingsAccountId,
             LoanAccountId = input.LoanAccountId,
             ClearingLedgerId = input.ClearingLedgerId,
-            Status = result.Accepted ? "PENDING" : "FAILED",
-            FailureReason = result.Accepted ? null : result.Message,
+            Status = "INITIATING",
             RequestedByUserId = scope.UserId,
             CreatedAt = now,
             UpdatedAt = now
         };
+        // Persist durable intent before calling the external provider so callbacks and recovery never orphan a live transfer.
         db.MobileMoneyTransactions.Add(tx);
+        await db.SaveChangesAsync(cancellationToken);
+
+        MobileMoneyPaymentResult result;
+        try
+        {
+            result = await activeProvider.InitiatePaymentAsync(new MobileMoneyPaymentRequest(
+                msisdn, input.AmountMinorUnits, "TZS", internalRef,
+                input.Description?.Trim() ?? $"AIMSCAMS {targetType} collection",
+                input.CallbackUrl?.Trim() ?? "/api/mobile-money/callbacks/" + activeProvider.ProviderName.ToLowerInvariant()),
+                cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var failedAt = clock.GetUtcNow();
+            tx.Status = "FAILED";
+            tx.FailureReason = "Provider communication error.";
+            tx.UpdatedAt = failedAt;
+            db.AuditEvents.Add(AuditEvent.Record(
+                scope.InstitutionId, scope.UserId, "mobile-money-initiated", "failed",
+                "mobile-money-service", failedAt, "MobileMoneyTransaction", tx.Id.ToString(), $"{tx.Provider} {internalRef} err={ex.GetType().Name}"));
+            await db.SaveChangesAsync(cancellationToken);
+            return new MobileMoneyOrchestrationResult(false, "Provider communication error.", 502, tx);
+        }
+
+        var updatedAt = clock.GetUtcNow();
+        tx.ProviderReference = result.ProviderReference;
+        tx.Status = result.Accepted ? "PENDING" : "FAILED";
+        tx.FailureReason = result.Accepted ? null : (result.ErrorCode ?? "Provider rejected request.");
+        tx.UpdatedAt = updatedAt;
         db.AuditEvents.Add(AuditEvent.Record(
             scope.InstitutionId, scope.UserId, "mobile-money-initiated", result.Accepted ? "success" : "failed",
-            "mobile-money-service", now, "MobileMoneyTransaction", tx.Id.ToString(), $"{tx.Provider} {internalRef}"));
+            "mobile-money-service", updatedAt, "MobileMoneyTransaction", tx.Id.ToString(), $"{tx.Provider} {internalRef}"));
         await db.SaveChangesAsync(cancellationToken);
 
         if (!result.Accepted)
@@ -332,6 +371,10 @@ public sealed class MobileMoneyOrchestrationService(
     {
         if (provider is not TzMobileMoneyProvider tzProvider || !tzProvider.IsConfigured)
             return new MobileMoneyOrchestrationResult(false, "Mobile-money provider is not configured.", 503);
+
+        if (string.IsNullOrWhiteSpace(providerName) ||
+            !string.Equals(providerName.Trim(), tzProvider.ProviderName, StringComparison.OrdinalIgnoreCase))
+            return new MobileMoneyOrchestrationResult(false, "Unknown or mismatched payment provider.", 400);
 
         if (!tzProvider.VerifyWebhookSignature(rawBody, signature))
             return new MobileMoneyOrchestrationResult(false, "Invalid webhook signature.", 401);
@@ -350,34 +393,58 @@ public sealed class MobileMoneyOrchestrationService(
         if (payload is null || string.IsNullOrWhiteSpace(payload.InternalReference))
             return new MobileMoneyOrchestrationResult(false, "InternalReference is required.", 400);
 
+        if (!string.IsNullOrWhiteSpace(payload.ProviderName) &&
+            !string.Equals(payload.ProviderName.Trim(), tzProvider.ProviderName, StringComparison.OrdinalIgnoreCase))
+            return new MobileMoneyOrchestrationResult(false, "Callback provider mismatch.", 400);
+
         var tx = await db.MobileMoneyTransactions.SingleOrDefaultAsync(
             t => t.InternalReference == payload.InternalReference.Trim(), cancellationToken);
         if (tx is null)
             return new MobileMoneyOrchestrationResult(false, "Mobile-money transaction not found.", 404);
+
+        if (!string.Equals(tx.Provider, tzProvider.ProviderName, StringComparison.OrdinalIgnoreCase))
+            return new MobileMoneyOrchestrationResult(false, "Transaction provider mismatch.", 409);
 
         // Idempotent replay: terminal transactions return immediately without re-posting.
         if (tx.Status is "COMPLETED" or "FAILED" or "CANCELLED" or "EXPIRED")
             return new MobileMoneyOrchestrationResult(true, null, 200, tx, AlreadyProcessed: true);
 
         var now = clock.GetUtcNow();
-        tx.RawCallbackPayload = rawBody.Length > 4096 ? rawBody[..4096] : rawBody;
-        if (!string.IsNullOrWhiteSpace(payload.ProviderReference))
-            tx.ProviderReference = payload.ProviderReference.Trim();
-        tx.UpdatedAt = now;
-
         if (payload.Status == MobileMoneyPaymentStatusValue.Completed)
         {
-            if (payload.AmountMinorUnits is { } paid && paid != tx.AmountMinorUnits)
+            if (payload.AmountMinorUnits is not { } paid || paid <= 0)
+                return new MobileMoneyOrchestrationResult(false, "Callback amount is required for completed payments.", 400);
+
+            tx.RawCallbackPayload = rawBody.Length > 4096 ? rawBody[..4096] : rawBody;
+            if (!string.IsNullOrWhiteSpace(payload.ProviderReference))
+                tx.ProviderReference = payload.ProviderReference.Trim();
+            tx.UpdatedAt = now;
+
+            if (paid != tx.AmountMinorUnits)
             {
                 tx.Status = "FAILED";
-                tx.FailureReason = $"Callback amount mismatch ({paid} != {tx.AmountMinorUnits}).";
-                await db.SaveChangesAsync(cancellationToken);
-                return new MobileMoneyOrchestrationResult(false, tx.FailureReason, 409, tx);
+                tx.FailureReason = "Callback amount mismatch.";
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    return await HandleCallbackConcurrencyConflictAsync(tx.Id, cancellationToken);
+                }
+                return new MobileMoneyOrchestrationResult(false, "Callback amount mismatch.", 409, tx);
             }
 
             tx.Status = "COMPLETED";
             tx.CompletedAt = now;
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return await HandleCallbackConcurrencyConflictAsync(tx.Id, cancellationToken);
+            }
 
             await outbox.EnqueueAsync(
                 tx.InstitutionId,
@@ -391,19 +458,40 @@ public sealed class MobileMoneyOrchestrationService(
                     tx.AmountMinorUnits,
                     tx.Currency,
                     tx.TargetType,
-                    provider = providerName
+                    provider = tzProvider.ProviderName
                 }),
                 idempotencyKey: $"momo-completed:{tx.InternalReference}",
                 cancellationToken: cancellationToken);
         }
         else
         {
+            tx.RawCallbackPayload = rawBody.Length > 4096 ? rawBody[..4096] : rawBody;
+            if (!string.IsNullOrWhiteSpace(payload.ProviderReference))
+                tx.ProviderReference = payload.ProviderReference.Trim();
+            tx.UpdatedAt = now;
             tx.Status = payload.Status.ToString().ToUpperInvariant();
             tx.FailureReason = $"Provider reported status {tx.Status}.";
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return await HandleCallbackConcurrencyConflictAsync(tx.Id, cancellationToken);
+            }
         }
 
         return new MobileMoneyOrchestrationResult(true, null, 200, tx);
+    }
+
+    private async Task<MobileMoneyOrchestrationResult> HandleCallbackConcurrencyConflictAsync(
+        Guid txId, CancellationToken cancellationToken)
+    {
+        var latest = await db.MobileMoneyTransactions.AsNoTracking()
+            .SingleOrDefaultAsync(t => t.Id == txId, cancellationToken);
+        if (latest is not null && latest.Status is "COMPLETED" or "FAILED" or "CANCELLED" or "EXPIRED")
+            return new MobileMoneyOrchestrationResult(true, null, 200, latest, AlreadyProcessed: true);
+        return new MobileMoneyOrchestrationResult(false, "Concurrent callback conflict.", 409, latest);
     }
 
     public async Task<MobileMoneyOrchestrationResult> InitiateDisbursementAsync(
@@ -423,15 +511,27 @@ public sealed class MobileMoneyOrchestrationService(
             return new MobileMoneyOrchestrationResult(false, "Loan account not found.", 404);
         if (loan.BranchId is { } bid && !scope.Allows(bid))
             return new MobileMoneyOrchestrationResult(false, "Target loan is outside your branch scope.", 403);
+        if (IneligibleDisbursementLoanStatuses.Contains(loan.Status?.Trim() ?? ""))
+            return new MobileMoneyOrchestrationResult(false, $"Cannot disburse loan in status '{loan.Status}'.", 409);
+
+        var maxApprovedMinorUnits = (long)Math.Round(loan.LoanAmount * 100m, MidpointRounding.AwayFromZero);
+        if (loan.LoanAmount <= 0 || input.AmountMinorUnits > maxApprovedMinorUnits)
+            return new MobileMoneyOrchestrationResult(false, "Disbursement amount exceeds the approved loan amount.", 400);
+
+        var duplicateWindow = clock.GetUtcNow().AddMinutes(-5);
+        var duplicateExists = await db.MobileMoneyTransactions.AsNoTracking().AnyAsync(
+            t => t.InstitutionId == scope.InstitutionId &&
+                 t.LoanAccountId == loan.Id &&
+                 t.PhoneNumber == msisdn &&
+                 t.AmountMinorUnits == input.AmountMinorUnits &&
+                 t.TargetType == "DISBURSEMENT" &&
+                 (t.Status == "INITIATING" || t.Status == "PENDING") &&
+                 t.CreatedAt >= duplicateWindow, cancellationToken);
+        if (duplicateExists)
+            return new MobileMoneyOrchestrationResult(false, "A pending disbursement for the same loan, amount, and phone number already exists.", 409);
 
         var now = clock.GetUtcNow();
         var internalRef = await new NumberSequenceService(db).NextMobileMoneyReferenceAsync(scope.InstitutionId, cancellationToken);
-        var result = await activeProvider.InitiatePaymentAsync(new MobileMoneyPaymentRequest(
-            msisdn, input.AmountMinorUnits, "TZS", internalRef,
-            input.Description?.Trim() ?? $"Loan disbursement payout {loan.AccountNumber}",
-            "/api/mobile-money/callbacks/" + activeProvider.ProviderName.ToLowerInvariant()),
-            cancellationToken);
-
         var tx = new MobileMoneyTransaction
         {
             Id = Guid.NewGuid(),
@@ -439,22 +539,50 @@ public sealed class MobileMoneyOrchestrationService(
             BranchId = loan.BranchId,
             Provider = activeProvider.ProviderName,
             InternalReference = internalRef,
-            ProviderReference = result.ProviderReference,
             PhoneNumber = msisdn,
             AmountMinorUnits = input.AmountMinorUnits,
             Currency = "TZS",
             TargetType = "DISBURSEMENT",
             LoanAccountId = loan.Id,
-            Status = result.Accepted ? "PENDING" : "FAILED",
-            FailureReason = result.Accepted ? null : result.Message,
+            Status = "INITIATING",
             RequestedByUserId = scope.UserId,
             CreatedAt = now,
             UpdatedAt = now
         };
         db.MobileMoneyTransactions.Add(tx);
+        await db.SaveChangesAsync(cancellationToken);
+
+        MobileMoneyPaymentResult result;
+        try
+        {
+            result = await activeProvider.InitiatePaymentAsync(new MobileMoneyPaymentRequest(
+                msisdn, input.AmountMinorUnits, "TZS", internalRef,
+                input.Description?.Trim() ?? $"Loan disbursement payout {loan.AccountNumber}",
+                "/api/mobile-money/callbacks/" + activeProvider.ProviderName.ToLowerInvariant(),
+                IsDisbursement: true),
+                cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var failedAt = clock.GetUtcNow();
+            tx.Status = "FAILED";
+            tx.FailureReason = "Provider communication error.";
+            tx.UpdatedAt = failedAt;
+            db.AuditEvents.Add(AuditEvent.Record(
+                scope.InstitutionId, scope.UserId, "mobile-money-disbursement-initiated", "failed",
+                "mobile-money-service", failedAt, "MobileMoneyTransaction", tx.Id.ToString(), $"{tx.Provider} {internalRef} err={ex.GetType().Name}"));
+            await db.SaveChangesAsync(cancellationToken);
+            return new MobileMoneyOrchestrationResult(false, "Provider communication error.", 502, tx);
+        }
+
+        var updatedAt = clock.GetUtcNow();
+        tx.ProviderReference = result.ProviderReference;
+        tx.Status = result.Accepted ? "PENDING" : "FAILED";
+        tx.FailureReason = result.Accepted ? null : (result.ErrorCode ?? "Provider rejected request.");
+        tx.UpdatedAt = updatedAt;
         db.AuditEvents.Add(AuditEvent.Record(
             scope.InstitutionId, scope.UserId, "mobile-money-disbursement-initiated", result.Accepted ? "success" : "failed",
-            "mobile-money-service", now, "MobileMoneyTransaction", tx.Id.ToString(), $"{tx.Provider} {internalRef}"));
+            "mobile-money-service", updatedAt, "MobileMoneyTransaction", tx.Id.ToString(), $"{tx.Provider} {internalRef}"));
         await db.SaveChangesAsync(cancellationToken);
 
         return result.Accepted
@@ -465,6 +593,9 @@ public sealed class MobileMoneyOrchestrationService(
     public async Task<MobileMoneyOrchestrationResult> SimulateSandboxCallbackAsync(
         BranchScope scope, Guid txId, string status, CancellationToken cancellationToken)
     {
+        if (environment is not null && environment.IsProduction())
+            return new MobileMoneyOrchestrationResult(false, "Webhook simulation is disabled in Production.", 403);
+
         var (_, isSandbox) = await ResolveActiveProviderAsync(scope.InstitutionId, cancellationToken);
         if (!isSandbox)
             return new MobileMoneyOrchestrationResult(false, "Webhook simulation is only allowed in SANDBOX mode.", 403);

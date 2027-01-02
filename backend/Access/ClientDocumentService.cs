@@ -1,4 +1,5 @@
 using Aimscams.Enterprise.Api.Auditing;
+using Aimscams.Enterprise.Api.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
@@ -65,10 +66,8 @@ public sealed class ClientDocumentService(EnterpriseDbContext db, TimeProvider c
         if (string.IsNullOrWhiteSpace(input.DocumentType) || string.IsNullOrWhiteSpace(input.FileName))
             return ClientProfileDepthResult.Fail("DocumentType and FileName are required.");
 
-        // Sanitize file name: strip path components and validate against safe characters
-        var sanitizedFileName = Path.GetFileName(input.FileName.Trim());
-        if (string.IsNullOrWhiteSpace(sanitizedFileName) || sanitizedFileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            return ClientProfileDepthResult.Fail("FileName contains invalid characters.");
+        if ((input.ContentBase64?.Length ?? 0) > UploadSecurityValidator.MaxBase64Length)
+            return ClientProfileDepthResult.Fail("Document exceeds maximum allowed size of 10 MB.", 413);
 
         byte[] bytes;
         try
@@ -79,35 +78,10 @@ public sealed class ClientDocumentService(EnterpriseDbContext db, TimeProvider c
         {
             return ClientProfileDepthResult.Fail("ContentBase64 is not valid base64.");
         }
-        if (bytes.Length == 0)
-            return ClientProfileDepthResult.Fail("Document content cannot be empty.");
 
-        // File size limit: 10 MB
-        const long maxFileSizeBytes = 10 * 1024 * 1024;
-        if (bytes.Length > maxFileSizeBytes)
-            return ClientProfileDepthResult.Fail("Document exceeds maximum allowed size of 10 MB.");
-
-        // File type validation: allowlist of permitted MIME types with magic bytes verification
-        var declaredType = string.IsNullOrWhiteSpace(input.ContentType) ? "application/octet-stream" : input.ContentType.Trim().ToLowerInvariant();
-        var allowedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "application/pdf",
-            "image/jpeg",
-            "image/png",
-            "image/gif",
-            "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.ms-excel",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "text/plain",
-            "text/csv"
-        };
-        if (!allowedTypes.Contains(declaredType))
-            return ClientProfileDepthResult.Fail($"Content type '{declaredType}' is not allowed. Permitted types: PDF, JPEG, PNG, GIF, DOC, DOCX, XLS, XLSX, TXT, CSV.");
-
-        // Magic bytes verification for common types
-        if (!VerifyMagicBytes(bytes, declaredType))
-            return ClientProfileDepthResult.Fail("File content does not match the declared content type.");
+        var validation = UploadSecurityValidator.ValidateDocument(input.FileName, input.ContentType, bytes);
+        if (!validation.Success)
+            return ClientProfileDepthResult.Fail(validation.Error ?? "Invalid document.", validation.StatusCode);
 
         var docType = input.DocumentType.Trim().ToUpperInvariant();
         var existing = await db.ClientDocumentVersions
@@ -126,8 +100,8 @@ public sealed class ClientDocumentService(EnterpriseDbContext db, TimeProvider c
             InstitutionId = scope.InstitutionId,
             ClientId = clientId,
             DocumentType = docType,
-            FileName = sanitizedFileName,
-            ContentType = declaredType,
+            FileName = validation.SanitizedFileName,
+            ContentType = validation.CanonicalContentType,
             VersionNumber = nextVersion,
             IsCurrent = true,
             Sha256Checksum = hash,
@@ -143,28 +117,6 @@ public sealed class ClientDocumentService(EnterpriseDbContext db, TimeProvider c
             "ClientDocumentVersion", version.Id.ToString(), $"{docType} v{nextVersion} sha256={hash[..12]}"));
         await db.SaveChangesAsync(cancellationToken);
         return ClientProfileDepthResult.Ok(version, 201);
-    }
-
-    /// <summary>
-    /// Verifies file magic bytes match the declared content type.
-    /// </summary>
-    private static bool VerifyMagicBytes(byte[] bytes, string contentType)
-    {
-        if (bytes.Length < 4) return false;
-
-        return contentType.ToLowerInvariant() switch
-        {
-            "application/pdf" => bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46, // %PDF
-            "image/jpeg" => bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF, // JPEG
-            "image/png" => bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47, // PNG
-            "image/gif" => bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46, // GIF
-            "text/plain" or "text/csv" => true, // Text files have no magic bytes
-            "application/msword" => bytes[0] == 0xD0 && bytes[1] == 0xCF && bytes[2] == 0x11 && bytes[3] == 0xE0, // OLE
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" or
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or
-            "application/vnd.ms-excel" => bytes[0] == 0x50 && bytes[1] == 0x4B, // ZIP (OOXML)
-            _ => true // Allow types without known magic bytes
-        };
     }
 
     public async Task<ClientProfileDepthResult> VerifyDocumentAsync(

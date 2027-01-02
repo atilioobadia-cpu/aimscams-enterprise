@@ -1,14 +1,18 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
 
+public sealed record PasswordResetTimingOptions(int MinOpaqueDelayMs = 120, int MaxOpaqueDelayMs = 200);
+
 public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFailed, bool NotFound, Guid ChallengeId = default)
 {
     public static PasswordResetStartResult Accepted(Guid challengeId) => new(false, false, false, challengeId);
-    public static PasswordResetStartResult Throttled { get; } = new(true, false, false, Guid.NewGuid());
-    public static PasswordResetStartResult Undeliverable { get; } = new(false, true, false, Guid.NewGuid());
-    public static PasswordResetStartResult AccountNotFound { get; } = new(false, false, true, Guid.Empty);
+    public static PasswordResetStartResult Throttled => new(true, false, false, Guid.NewGuid());
+    public static PasswordResetStartResult Undeliverable => new(false, true, false, Guid.NewGuid());
+    public static PasswordResetStartResult AccountNotFound => new(false, false, true, Guid.NewGuid());
 }
 
 public sealed record PasswordResetVerificationResult(
@@ -30,28 +34,49 @@ public sealed class PasswordResetService(
     EnterpriseDbContext db,
     AccountSecurityService security,
     EmailChallengeIssuer issuer,
-    TimeProvider clock)
+    TimeProvider clock,
+    PasswordResetTimingOptions? timingOptions = null)
 {
+    private readonly PasswordResetTimingOptions _timingOptions = timingOptions ?? new PasswordResetTimingOptions();
+
+    private async Task ApplyOpaqueFloorDelayAsync(long startedTimestamp, CancellationToken cancellationToken)
+    {
+        if (_timingOptions.MaxOpaqueDelayMs <= 0)
+            return;
+
+        var min = Math.Max(0, Math.Min(_timingOptions.MinOpaqueDelayMs, _timingOptions.MaxOpaqueDelayMs));
+        var max = Math.Max(min, _timingOptions.MaxOpaqueDelayMs);
+        var targetMs = min == max ? min : RandomNumberGenerator.GetInt32(min, max + 1);
+        var remaining = TimeSpan.FromMilliseconds(targetMs) - Stopwatch.GetElapsedTime(startedTimestamp);
+        if (remaining > TimeSpan.Zero)
+        {
+            await Task.Delay(remaining, cancellationToken);
+        }
+    }
+
     public async Task<PasswordResetStartResult> StartAsync(
         string email, CancellationToken cancellationToken)
     {
+        var started = Stopwatch.GetTimestamp();
         var now = clock.GetUtcNow();
         var user = await users.FindByEmailAsync((email ?? "").Trim());
         if (user is null)
         {
-            // The requested email is not associated with any account.
+            // Return an opaque challenge identifier and floor delay so response
+            // shape and latency do not enumerate accounts.
+            await ApplyOpaqueFloorDelayAsync(started, cancellationToken);
             return PasswordResetStartResult.AccountNotFound;
         }
         if (user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
         {
-            // Return an opaque challenge identifier so the response shape does not
-            // reveal further account state.
+            await ApplyOpaqueFloorDelayAsync(started, cancellationToken);
             return PasswordResetStartResult.Accepted(Guid.NewGuid());
         }
 
         var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
         if (lockout.IsLocked)
         {
+            await ApplyOpaqueFloorDelayAsync(started, cancellationToken);
             return PasswordResetStartResult.Accepted(Guid.NewGuid());
         }
 

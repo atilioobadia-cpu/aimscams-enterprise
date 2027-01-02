@@ -13,6 +13,9 @@ public interface IMobileMoneyProvider
     /// <summary>Whether this provider is configured and ready to process payments.</summary>
     bool IsConfigured { get; }
 
+    /// <summary>Whether this provider operates in sandbox/test mode rather than live production mode.</summary>
+    bool IsSandbox { get; }
+
     /// <summary>Initiate a payment collection from a customer phone number.</summary>
     Task<MobileMoneyPaymentResult> InitiatePaymentAsync(
         MobileMoneyPaymentRequest request, CancellationToken cancellationToken);

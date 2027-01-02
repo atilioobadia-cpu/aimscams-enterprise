@@ -14,12 +14,15 @@ public sealed class AdminIpBindingMiddleware(
     IConfiguration configuration,
     ILogger<AdminIpBindingMiddleware> logger)
 {
+    private int _emptyAllowListWarned;
+
     public async Task InvokeAsync(HttpContext context)
     {
         var allowList = configuration.GetSection("Security:AdminIpAllowList").Get<string[]>() ?? [];
         if (allowList.Length == 0)
         {
-            if (!context.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
+            if (!context.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment() &&
+                Interlocked.Exchange(ref _emptyAllowListWarned, 1) == 0)
             {
                 logger.LogWarning("AdminIpBindingMiddleware: Security:AdminIpAllowList is empty in production. " +
                     "Admin endpoints are accessible from any IP. Configure Security:AdminIpAllowList for defense-in-depth.");

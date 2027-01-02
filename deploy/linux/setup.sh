@@ -113,11 +113,20 @@ fi
 
 runtime_role_exists=$(sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'aimscams_app'")
 migrator_role_exists=$(sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'aimscams_migrator'")
+bootstrap_role_exists=$(sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'aimscams_bootstrap_operator'")
 
 if [ "$migrator_role_exists" != "1" ]; then
     [ -n "${migrator_pass:-}" ] || fail "missing migrator password"
     sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
 CREATE ROLE aimscams_migrator LOGIN PASSWORD '$(sql_quote "$migrator_pass")';
+SQL
+fi
+
+# Least-privilege NOLOGIN role used only temporarily during first-administrator provisioning.
+# Never grant this role to aimscams_app.
+if [ "$bootstrap_role_exists" != "1" ]; then
+    sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
+CREATE ROLE aimscams_bootstrap_operator NOLOGIN;
 SQL
 fi
 
