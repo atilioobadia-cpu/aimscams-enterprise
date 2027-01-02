@@ -53,6 +53,33 @@ public class DistributedRateLimitTests
     }
 
     [Fact]
+    public async Task Long_policy_and_partition_keys_are_clamped_safely()
+    {
+        using var db = CreateDb(Guid.NewGuid().ToString());
+        var service = new DistributedRateLimitService(db, TimeProvider.System);
+        var longPolicy = new string('p', 120);
+        var longPartition = new string('k', 400);
+
+        var (allowed, _) = await service.TryAcquireAsync(longPolicy, longPartition, 2, TimeSpan.FromMinutes(1), default);
+        Assert.True(allowed);
+
+        var stored = await db.DistributedRateLimitEntries.SingleAsync();
+        Assert.Equal(64, stored.Policy.Length);
+        Assert.Equal(256, stored.PartitionKey.Length);
+        Assert.Equal(1, stored.Count);
+    }
+
+    [Fact]
+    public async Task Zero_permit_limit_rejects_immediately_with_positive_retry_after()
+    {
+        using var db = CreateDb(Guid.NewGuid().ToString());
+        var service = new DistributedRateLimitService(db, TimeProvider.System);
+        var (allowed, retryAfter) = await service.TryAcquireAsync("t", "k", 0, TimeSpan.FromSeconds(30), default);
+        Assert.False(allowed);
+        Assert.Equal(30, retryAfter);
+    }
+
+    [Fact]
     public async Task Disabled_configuration_skips_middleware()
     {
         // Verified by the 303-test baseline passing with RateLimiting:Distributed:Enabled=false (default).

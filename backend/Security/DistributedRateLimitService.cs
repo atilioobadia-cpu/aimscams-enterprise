@@ -1,4 +1,6 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Aimscams.Enterprise.Api.Security;
 
@@ -9,35 +11,75 @@ namespace Aimscams.Enterprise.Api.Security;
 /// </summary>
 public sealed class DistributedRateLimitService(EnterpriseDbContext db, TimeProvider clock)
 {
+    private const int MaxPolicyLength = 64;
+    private const int MaxPartitionKeyLength = 256;
+
     public async Task<(bool Allowed, int RetryAfterSeconds)> TryAcquireAsync(
         string policy, string partitionKey, int permitLimit, TimeSpan window,
         CancellationToken cancellationToken)
     {
-        if (permitLimit <= 0) return (false, (int)window.TotalSeconds);
+        if (permitLimit <= 0) return (false, Math.Max(1, (int)window.TotalSeconds));
 
-        var now = clock.GetUtcNow();
-        var windowStart = new DateTimeOffset(
-            now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, now.Offset);
-        // Coarse fixed window: align to window boundaries.
+        var normalizedPolicy = policy.Length > MaxPolicyLength ? policy[..MaxPolicyLength] : policy;
+        var normalizedPartition = partitionKey.Length > MaxPartitionKeyLength
+            ? partitionKey[..MaxPartitionKeyLength]
+            : partitionKey;
+
+        var now = clock.GetUtcNow().ToUniversalTime();
         var epoch = new DateTimeOffset(1970, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var windowIndex = (long)((now - epoch).TotalSeconds / window.TotalSeconds);
-        windowStart = epoch.AddSeconds(windowIndex * window.TotalSeconds);
+        var windowStart = epoch.AddSeconds(windowIndex * window.TotalSeconds);
 
-        var entry = await db.DistributedRateLimitEntries
-            .SingleOrDefaultAsync(e => e.Policy == policy && e.PartitionKey == partitionKey
-                && e.WindowStart == windowStart, cancellationToken);
-
-        if (entry is null)
+        if (db.Database.IsNpgsql())
         {
-            db.DistributedRateLimitEntries.Add(new DistributedRateLimitEntry
+            var newCount = await UpsertPostgreSqlCountAsync(
+                normalizedPolicy, normalizedPartition, windowStart, now, permitLimit, cancellationToken);
+            if (newCount > permitLimit)
             {
-                Id = Guid.NewGuid(),
-                Policy = policy,
-                PartitionKey = partitionKey,
-                WindowStart = windowStart,
-                Count = 1,
-                UpdatedAt = now
-            });
+                return (false, ComputeRetryAfterSeconds(windowStart, window, now));
+            }
+            return (true, 0);
+        }
+
+        // EF InMemory / non-PostgreSQL fallback path (used by unit tests).
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var entry = await db.DistributedRateLimitEntries
+                .SingleOrDefaultAsync(e => e.Policy == normalizedPolicy
+                    && e.PartitionKey == normalizedPartition
+                    && e.WindowStart == windowStart, cancellationToken);
+
+            if (entry is null)
+            {
+                var created = new DistributedRateLimitEntry
+                {
+                    Id = Guid.NewGuid(),
+                    Policy = normalizedPolicy,
+                    PartitionKey = normalizedPartition,
+                    WindowStart = windowStart,
+                    Count = 1,
+                    UpdatedAt = now
+                };
+                db.DistributedRateLimitEntries.Add(created);
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                    return (true, 0);
+                }
+                catch (DbUpdateException)
+                {
+                    db.Entry(created).State = EntityState.Detached;
+                    continue;
+                }
+            }
+
+            if (entry.Count >= permitLimit)
+            {
+                return (false, ComputeRetryAfterSeconds(windowStart, window, now));
+            }
+
+            entry.Count = entry.Count < permitLimit ? entry.Count + 1 : entry.Count;
+            entry.UpdatedAt = now;
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
@@ -45,24 +87,72 @@ public sealed class DistributedRateLimitService(EnterpriseDbContext db, TimeProv
             }
             catch (DbUpdateException)
             {
-                // Another instance inserted the row first; re-read below.
+                db.Entry(entry).State = EntityState.Detached;
             }
-            entry = await db.DistributedRateLimitEntries
-                .SingleOrDefaultAsync(e => e.Policy == policy && e.PartitionKey == partitionKey
-                    && e.WindowStart == windowStart, cancellationToken);
-            if (entry is null) return (true, 0);
         }
 
-        if (entry.Count >= permitLimit)
+        return (false, ComputeRetryAfterSeconds(windowStart, window, now));
+    }
+
+    private async Task<int> UpsertPostgreSqlCountAsync(
+        string policy, string partitionKey, DateTimeOffset windowStart, DateTimeOffset now,
+        int permitLimit, CancellationToken cancellationToken)
+    {
+        var cap = permitLimit < int.MaxValue ? permitLimit + 1 : int.MaxValue;
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
         {
-            var retryAfter = (int)(windowStart + window - now).TotalSeconds;
-            if (retryAfter < 1) retryAfter = 1;
-            return (false, retryAfter);
+            await connection.OpenAsync(cancellationToken);
         }
 
-        entry.Count++;
-        entry.UpdatedAt = now;
-        await db.SaveChangesAsync(cancellationToken);
-        return (true, 0);
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO "DistributedRateLimitEntries" ("Id", "Policy", "PartitionKey", "WindowStart", "Count", "UpdatedAt")
+                VALUES (@id, @policy, @partitionKey, @windowStart, 1, @updatedAt)
+                ON CONFLICT ("Policy", "PartitionKey", "WindowStart")
+                DO UPDATE SET
+                    "Count" = LEAST("DistributedRateLimitEntries"."Count" + 1, @cap),
+                    "UpdatedAt" = EXCLUDED."UpdatedAt"
+                RETURNING "Count";
+                """;
+            if (db.Database.CurrentTransaction is { } currentTx)
+            {
+                command.Transaction = currentTx.GetDbTransaction();
+            }
+
+            AddParam(command, "@id", Guid.NewGuid());
+            AddParam(command, "@policy", policy);
+            AddParam(command, "@partitionKey", partitionKey);
+            AddParam(command, "@windowStart", windowStart);
+            AddParam(command, "@updatedAt", now);
+            AddParam(command, "@cap", cap);
+
+            var result = await command.ExecuteScalarAsync(cancellationToken);
+            return Convert.ToInt32(result);
+        }
+        finally
+        {
+            if (shouldClose && connection.State == ConnectionState.Open)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    private static void AddParam(System.Data.Common.DbCommand command, string name, object value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
+    }
+
+    private static int ComputeRetryAfterSeconds(DateTimeOffset windowStart, TimeSpan window, DateTimeOffset now)
+    {
+        var retryAfter = (int)(windowStart + window - now).TotalSeconds;
+        return retryAfter < 1 ? 1 : retryAfter;
     }
 }
